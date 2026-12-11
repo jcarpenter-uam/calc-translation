@@ -17,6 +17,7 @@ FROM python:3.13-slim
 LABEL org.opencontainers.image.source="https://github.com/jcarpenter-uam/calc-translation"
 
 ENV PYTHONUNBUFFERED=1 \
+  PYTHONDONTWRITEBYTECODE=1 \
   PIP_NO_CACHE_DIR=off \
   PIP_DISABLE_PIP_VERSION_CHECK=on \
   PIP_DEFAULT_TIMEOUT=100 \
@@ -35,11 +36,7 @@ COPY --from=builder /app/web/dist ./web/dist
 
 # Copy only the runtime source into the final image.
 COPY server/main.py ./
-COPY server/core ./core/
-COPY server/api ./api/
-COPY server/integrations ./integrations/
-COPY server/services ./services/
-COPY server/models ./models/
+COPY server/calc_translation ./calc_translation/
 RUN mkdir -p /server/data \
     && chown -R calc-translator:calc-translator /app /server/data
 

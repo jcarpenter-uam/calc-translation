@@ -82,12 +82,12 @@ and live acceptance. Release builds use the committed Git context.
 | Area | Guide | Covers |
 | --- | --- | --- |
 | Backend startup, DB, storage, and runtime tooling | [server/AGENTS.md](server/AGENTS.md) | Configuration, composition root, tests, backend routing |
-| Configuration, security, logging, and process lifecycles | [server/core/AGENTS.md](server/core/AGENTS.md) | Shared boundaries and process supervision |
-| REST, ingest or viewer WebSocket routes | [server/api/AGENTS.md](server/api/AGENTS.md) | Wire contracts, auth, logs, metrics |
-| Meeting audio, Redis, and caption delivery | [server/services/live/AGENTS.md](server/services/live/AGENTS.md) | Soniox, ordering, replay, leases, reconnects |
-| Transcript files, summaries, and attendee mail | [server/services/post_meeting/AGENTS.md](server/services/post_meeting/AGENTS.md) | Artifacts, shutdown, revocation |
-| Provider integrations | [server/integrations/AGENTS.md](server/integrations/AGENTS.md) | Zoom meeting lookup, Entra, Google, standalone |
-| Zoom RTMS webhook or bridge | [server/integrations/zoom_rtms/AGENTS.md](server/integrations/zoom_rtms/AGENTS.md) | Ingest format, failover, revocation, metrics |
+| Configuration, security, logging, and process lifecycles | [Backend package](server/calc_translation/AGENTS.md) | Shared boundaries and process supervision |
+| REST, ingest or viewer WebSocket routes | [API guide](server/calc_translation/api/AGENTS.md) | Wire contracts, auth, logs, metrics |
+| Meeting audio, Redis, and caption delivery | [Live meetings guide](server/calc_translation/meetings/live/AGENTS.md) | Soniox, ordering, replay, leases, reconnects |
+| Transcript files, summaries, and attendee mail | [Post-meeting guide](server/calc_translation/meetings/post_meeting/AGENTS.md) | Artifacts, shutdown, revocation |
+| Provider integrations | [Providers guide](server/calc_translation/providers/AGENTS.md) | Zoom meeting lookup, Entra, Google, standalone |
+| Zoom RTMS webhook or bridge | [Zoom RTMS guide](server/calc_translation/providers/zoom_rtms/AGENTS.md) | Ingest format, failover, revocation, metrics |
 | Web UI, routes, auth state, API calls | [clients/web/AGENTS.md](clients/web/AGENTS.md) | Web layout, dev commands, session hooks |
 | Web join, microphone and viewer hooks | [clients/web/src/hooks/AGENTS.md](clients/web/src/hooks/AGENTS.md) | Capture, reconnect, replay, UI state |
 | Desktop | [clients/desktop/README.md](clients/desktop/README.md), plus the affected backend guides | Desktop distribution and separate repository boundary |

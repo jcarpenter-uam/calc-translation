@@ -24,4 +24,4 @@ Applies on top of [root AGENTS.md](../../AGENTS.md).
 From `clients/web/`, use `npm ci`, `npm run lint`, and `npm run build`.
 `npm run dev` starts Vite. There is no dedicated web test command.
 For join, microphone, auth, caption, or download changes, also check the affected
-flow manually and read [server/api/AGENTS.md](../../server/api/AGENTS.md).
+flow manually and read [API guide](../../server/calc_translation/api/AGENTS.md).

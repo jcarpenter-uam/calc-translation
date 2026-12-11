@@ -14,7 +14,7 @@ Applies on top of [web AGENTS.md](../../AGENTS.md).
   Cancel stale requests, timers, and socket handlers when the active session or
   language changes; do not log session tokens.
 
-Read [server/api/AGENTS.md](../../../../server/api/AGENTS.md) and
-[live/AGENTS.md](../../../../server/services/live/AGENTS.md) before changing a
+Read [API guide](../../../../server/calc_translation/api/AGENTS.md) and
+[live/AGENTS.md](../../../../server/calc_translation/meetings/live/AGENTS.md) before changing a
 wire format, close-code interpretation, or replay behavior. Run web lint and
 build and verify the affected session flow.

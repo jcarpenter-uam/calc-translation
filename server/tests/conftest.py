@@ -1,6 +1,6 @@
 import pytest
 
-from core import data_paths
+from calc_translation import data_paths
 
 
 @pytest.fixture(autouse=True)

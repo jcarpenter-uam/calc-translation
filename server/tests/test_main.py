@@ -2,7 +2,7 @@ import pytest
 from fastapi import HTTPException
 from fastapi.responses import FileResponse
 
-import main
+from calc_translation import app as main
 
 
 @pytest.mark.asyncio

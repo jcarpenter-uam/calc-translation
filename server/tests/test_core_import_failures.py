@@ -4,7 +4,7 @@ import pytest
 
 
 def test_config_module_fatal_settings_load_path(monkeypatch):
-    import core.config as config
+    import calc_translation.config as config
     import pydantic_settings
 
     original_init = pydantic_settings.BaseSettings.__init__
@@ -22,8 +22,8 @@ def test_config_module_fatal_settings_load_path(monkeypatch):
 
 
 def test_authentication_module_fernet_init_failure_path(monkeypatch):
-    import core.authentication as authentication
-    import core.config as config
+    from calc_translation.auth import authentication
+    import calc_translation.config as config
 
     original_key = config.settings.ENCRYPTION_KEY
     monkeypatch.setattr(config.settings, "ENCRYPTION_KEY", "bad-key")

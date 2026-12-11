@@ -4,8 +4,9 @@ Applies on top of [root AGENTS.md](../AGENTS.md).
 
 ## Shape And Startup
 
-`main.py` initializes shared services, the database and live-store backends, and
-viewer coordination. It mounts router factories from `api/` and serves the
+`main.py` is the stable Uvicorn entry point. `calc_translation/app.py` initializes
+shared services, storage, and viewer coordination. It mounts router factories
+from `calc_translation/api/` and serves the
 Vite bundle from `web/dist`; unknown
 `/api` or `/ws` paths must not fall back to HTML. Keep HTTP handlers thin and put session
 and integration work with the owning service.
@@ -15,13 +16,13 @@ and integration work with the owning service.
   Zoom SDK poller through its startup and shutdown hooks.
 - Docker starts one non-root Uvicorn worker. Standalone-only deployments do
   not require Zoom credentials or an importable RTMS SDK.
-- `core/orm.py` uses async SQLAlchemy. Startup creates declared tables and applies
-  `models.POST_CREATE_STATEMENTS` only on PostgreSQL. Update `models/` and verify both dialects
+- `calc_translation/storage/database/orm.py` uses async SQLAlchemy. Startup creates declared tables and applies
+  `models.POST_CREATE_STATEMENTS` only on PostgreSQL. Update the models in that package and verify both dialects
   when changing stored contracts; do not rely on table creation to migrate existing data.
 
 ## Configuration And Storage
 
-- Use `env.example` as the template for `server/env`. `core/config.py` also accepts
+- Use `env.example` as the template for `server/env`. `calc_translation/config.py` also accepts
   `server/.env`; process environment takes precedence. Never load real settings into tests.
 - Without `DATABASE_URL`, durable records use `server/data/database.db` locally
   (`/server/data/database.db` in Docker). Set `DATABASE_URL` for PostgreSQL.
@@ -30,7 +31,7 @@ and integration work with the owning service.
   cross-instance coordination. Configured database or Redis connection failures do
   not select a fallback. SQLite does not automatically import PostgreSQL data.
 - `DATA_DIR` defaults to `server/data/` locally and `/server/data` in Docker.
-  `core/data_paths.py` owns the paths for `database.db`, `sessions/` (transcripts and
+  `calc_translation/data_paths.py` owns the paths for `database.db`, `sessions/` (transcripts and
   summaries), `bug-reports/` (diagnostic attachments), and `logs/` (server and
   per-session logs). Keep runtime files out of source directories.
 - Only serve artifacts through the appropriate authenticated routes. Replicas
@@ -39,7 +40,7 @@ and integration work with the owning service.
 
 ## Commands And Tests
 
-Use focused pytest first: `python -m pytest -q -o addopts='' tests/<file>.py`
+Use focused pytest first: `python -m pytest -q -o addopts='' tests/<area>/<file>.py`
 from `server/`. Reuse the fakes in `tests/helpers.py` and mock provider traffic.
 From the root, `make server-test-gates server-ttft-test` runs the regular backend
 checks; `PYTHON` can select a different interpreter. `make server-ttft-live`
@@ -52,9 +53,9 @@ appropriate, group imports by source, and use the existing module logging conven
 
 Copy [env.example](env.example) to `server/env`, set provider credentials, a
 `JWT_SECRET_KEY`, and a Fernet `ENCRYPTION_KEY`, and keep the populated file
-untracked. Keep provider settings with their owners: [live services](services/live/AGENTS.md)
-for Soniox and Qwen, [post-meeting services](services/post_meeting/AGENTS.md) for
-Ollama and Graph, and [Zoom RTMS](integrations/zoom_rtms/AGENTS.md#configuration-and-rollback)
+untracked. Keep provider settings with their owners: [live services](calc_translation/meetings/live/AGENTS.md)
+for Soniox and Qwen, [post-meeting services](calc_translation/meetings/post_meeting/AGENTS.md) for
+Ollama and Graph, and [Zoom RTMS](calc_translation/providers/zoom_rtms/AGENTS.md#configuration-and-rollback)
 for the bridge.
 
 From the repository root:
@@ -108,8 +109,8 @@ docker run -d --name calc-translation --restart unless-stopped \
 
 | Work | Read |
 | --- | --- |
-| Config, auth helpers, logging | [core/AGENTS.md](core/AGENTS.md) |
-| HTTP routes, WebSocket admission, downloads | [api/AGENTS.md](api/AGENTS.md) |
-| Audio, replay, Redis coordination, backlog | [services/live/AGENTS.md](services/live/AGENTS.md) |
-| Artifacts, summaries, email, deletion | [services/post_meeting/AGENTS.md](services/post_meeting/AGENTS.md) |
-| Provider access and lifecycle | [integrations/AGENTS.md](integrations/AGENTS.md), including its Zoom RTMS guide when applicable |
+| Config, auth helpers, logging | [Package guide](calc_translation/AGENTS.md) |
+| HTTP routes, WebSocket admission, downloads | [api/AGENTS.md](calc_translation/api/AGENTS.md) |
+| Audio, replay, Redis coordination, backlog | [Live meetings guide](calc_translation/meetings/live/AGENTS.md) |
+| Artifacts, summaries, email, deletion | [Post-meeting guide](calc_translation/meetings/post_meeting/AGENTS.md) |
+| Provider access and lifecycle | [Providers guide](calc_translation/providers/AGENTS.md), including its Zoom RTMS guide when applicable |

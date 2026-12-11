@@ -24,6 +24,26 @@ when changing what crosses the ingest boundary.
 - The pinned SDK installs from `server/requirements.txt` where supported:
   glibc Linux x86-64 or macOS ARM64. Preserve standalone startup elsewhere.
 
+## Configuration And Rollback
+
+- Zoom's user-managed Marketplace app needs `meeting:read:meeting_audio` and the
+  RTMS started, interrupted (where available), and stopped events.
+- Set `ZM_RTMS_CLIENT`, `ZM_RTMS_SECRET`, `ZM_RTMS_WEBHOOK_SECRET` (the separate
+  Zoom Secret Token), `ZM_PRIVATE_KEY`, and `ZM_PUBLIC_KEY`. `ZM_WEBHOOK_SECRET`
+  is an alias. The key pair authenticates internal bridge calls, not Zoom
+  webhook delivery. PEM values can use `\n` escapes.
+- `ZOOM_RTMS_ENABLED=true` enables the bridge; `auto` starts it when its private
+  key is present. Use `false` for standalone-only deployments or an external
+  bridge. On unsupported hosts, run the bridge on a supported host and set
+  `BASE_SERVER_URL` to the API's `/ws/transcribe` base.
+- For an external Python bridge, configure the same private shared
+  `ZM_RTMS_METRICS_FILE` path in both processes to include its metrics.
+- To roll back to the previously published Node image, disable the Python bridge,
+  route the webhook back to the Node service, and scrape its metrics separately.
+  Never route one meeting to both bridges.
+
+## Verification
+
 Run `tests/test_zoom_rtms.py` from `server/`. For protocol changes, check capture
 with two speakers, handoff, and final captions using the
-[cutover checklist](../../../HOW-TO.md#live-cutover-checklist).
+[cutover checklist](../../AGENTS.md#live-cutover-checklist).

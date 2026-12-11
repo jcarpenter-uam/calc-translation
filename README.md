@@ -1,27 +1,10 @@
 # CALC Translation
 
-[**Desktop App**](https://github.com/jcarpenter-uam/calc-translation-desktop) | [**Deployment Guide**](./HOW-TO.md)
+CALC Translation gives meeting attendees live captions in their preferred language.
+Use it in a browser or [download the Windows desktop app](https://github.com/jcarpenter-uam/calc-translation-desktop/releases/latest).
 
-## About This Project
-
-This project is a comprehensive real-time transcription and translation platform designed to bridge communication gaps in meetings. Unlike traditional bots, it integrates directly with data streams to provide low-latency, accurate captions in multiple languages.
-
-## Features
-
-- **Dual Operation Modes:**
-  - **Zoom Integration:** Receives meeting audio through Zoom RTMS without a bot participant. The Python RTMS bridge and FastAPI server share one application container.
-  - **Standalone Mode:** Allows hosts to stream audio directly from their local microphone, making it perfect for in-person presentations or non-Zoom calls.
-- **Smart Backfill:** Utilizing Alibaba's Qwen LLM, the system instantly translates the entire session history when a user joins late or switches their target language, ensuring no context is lost.
-- **AI Summaries:** Using the meeting transcript a meeting summary is emailed to each meeting attendee at the end of a meeting.
-- **Calendar Sync:** Integrates with Microsoft 365 to automatically fetch upcoming meetings and generate one-click join links.
-- **Flexible Storage:** A single app instance can run on SQLite and in-memory live storage. Configure PostgreSQL and Redis for shared deployments.
-
-## How It Works
-
-Zoom RTMS or a standalone microphone sends audio to FastAPI, which uses Soniox
-to produce live captions. Viewer delivery and transcript replay use memory
-locally or Redis across instances. After a meeting, the app exports WebVTT and can email localized
-summaries and transcripts.
-
-See [HOW-TO.md](HOW-TO.md) for deployment and live acceptance, or
-[AGENTS.md](AGENTS.md) for repository structure and development guidance.
+- **Join a Zoom meeting** and follow live captions without adding a bot to the call.
+- **Host a standalone session** using your microphone for in-person meetings, presentations, or non-Zoom calls.
+- **Catch up if you join late.** Read earlier captions or switch languages without losing context.
+- **Find upcoming meetings** from your connected calendar, where calendar sync is enabled.
+- **Take the conversation with you.** Download the transcript after the session. When email summaries are enabled, attendees can receive a summary and transcript in their preferred language.

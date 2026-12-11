@@ -61,7 +61,8 @@ provider checks are opt-in; report when they were not run.
 
 - Keep changes focused. Update the owning `AGENTS.md` in the same change when
   responsibilities, contracts, or commands change. Link across areas instead of duplicating
-  guidance. Keep operator instructions in `HOW-TO.md`.
+  guidance. Keep technical and deployment instructions in the owning `AGENTS.md`;
+  `README.md` describes the application for users.
 - **Branches:** use a short kebab-case summary, e.g. `isolate-caption-delivery`.
 - **Commits:** prefer `<type>: <outcome>`, e.g. `fix: preserve captions during Zoom failover`.
   Use the GitHub workflow for this repository, not ERP's GitLab-specific conventions.
@@ -73,8 +74,8 @@ Zoom RTMS bridge on `8080` under `server/core/process_supervisor.py`. Route the 
 Zoom webhook to `:8080/zoom`. Scrape only `:8000/api/metrics` for both processes.
 PostgreSQL and Redis are optional external services. The default deployment keeps
 SQLite at `/server/data/database.db` and live state in memory. Check
-[`HOW-TO.md`](HOW-TO.md) for configuration, rollback, and
-live acceptance. Release builds use the committed Git context.
+[server/AGENTS.md](server/AGENTS.md#container-deployment) for configuration, upgrades,
+and live acceptance. Release builds use the committed Git context.
 
 ## Routing Table — Working Here → Read These Guides
 

@@ -13,6 +13,10 @@ comes from [live services](../live/AGENTS.md), not directly from a bridge reconn
   summaries. `email.py` uses Microsoft Graph to send attendee mail.
   Keep credentials on the server, and keep blocking file operations off the
   event loop.
+- Set `OLLAMA_BASE_URL`, `OLLAMA_MODEL`, and an `OLLAMA_API_KEY` when needed.
+  `localhost` inside the app container is not a separate Ollama service.
+  Configure the Graph mail credentials and sender using the `MAILER_*` entries
+  in [server/env.example](../../env.example).
 - Shutdown gives post-meeting work a bounded drain time. It is not a durable
   queue: abrupt termination may interrupt summary or email delivery. Do not
   document successful completion or exactly-once delivery without evidence.

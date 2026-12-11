@@ -13,10 +13,11 @@ cross those boundaries.
   and 16 kHz mono PCM. Preserve one- and two-way translation, speaker attribution,
   timestamps, and final caption draining. The existing retry opens a replacement
   stream; do not assume Soniox-native lossless stream resume is enabled.
+  Set `SONIOX_API_KEY` on the server, never in a client.
 - `cache.py` and `memory_cache.py` store bounded transcript history. Preserve the
   same replay and export behavior in both backends. The memory fallback enforces
   per-language and total limits and is lost when the API process exits.
-  `backfill.py` uses Qwen to
+  `backfill.py` uses Qwen with `ALIBABA_API_KEY` to
   translate missing earlier content. Coordinate changes to replay and language
   selection so partials do not replace newer finals or duplicate them.
 - `connection_manager.py` coordinates events via Redis Pub/Sub when configured

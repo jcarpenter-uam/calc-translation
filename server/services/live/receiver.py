@@ -24,6 +24,7 @@ from redis import asyncio as aioredis
 from sqlalchemy import select, update
 
 from .backfill import BackfillService
+from .memory_receiver import MemoryReceiverState
 from ..post_meeting.email import EmailService
 from ..post_meeting.revocation import delete_assets, revoked_key
 from ..post_meeting.summary import SummaryService
@@ -42,8 +43,9 @@ ACTIVE_SESSIONS: Dict[str, "MeetingSession"] = {}
 SESSION_LOCKS: WeakValueDictionary[str, asyncio.Lock] = WeakValueDictionary()
 ACTIVE_RECEIVERS: dict[str, WebSocket] = {}
 POST_PROCESSING: dict[str, asyncio.Task] = {}
-RECEIVER_REDIS = aioredis.from_url(
-    settings.REDIS_URL, encoding="utf-8", decode_responses=True
+RECEIVER_REDIS = (
+    aioredis.from_url(settings.REDIS_URL, encoding="utf-8", decode_responses=True)
+    if settings.REDIS_URL else MemoryReceiverState()
 )
 
 
@@ -108,6 +110,8 @@ class ReceiverLease:
         self._heartbeat_task: Optional[asyncio.Task] = None
 
     async def _compare_and_expire(self) -> bool:
+        if isinstance(RECEIVER_REDIS, MemoryReceiverState):
+            return await RECEIVER_REDIS.renew(self.key, self.owner_value, self.ttl_seconds)
         lua = """
         if redis.call('get', KEYS[1]) == ARGV[1] then
             return redis.call('expire', KEYS[1], tonumber(ARGV[2]))
@@ -121,6 +125,8 @@ class ReceiverLease:
         return bool(result)
 
     async def _compare_and_delete(self) -> bool:
+        if isinstance(RECEIVER_REDIS, MemoryReceiverState):
+            return await RECEIVER_REDIS.release(self.key, self.owner_value)
         lua = """
         if redis.call('get', KEYS[1]) == ARGV[1] then
             return redis.call('del', KEYS[1])

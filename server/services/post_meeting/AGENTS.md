@@ -4,7 +4,7 @@ Applies on top of [server/AGENTS.md](../../AGENTS.md). Normal session completion
 comes from [live services](../live/AGENTS.md), not directly from a bridge reconnect.
 
 - `vtt.py` aligns timestamps and exports WebVTT. `artifacts.py` writes complete
-  files atomically so a reader cannot see a partial export. PostgreSQL stores
+  files atomically so a reader cannot see a partial export. SQLite or PostgreSQL stores
   transcript and summary records; the actual files live under `output/`.
 - Downloading through an API replica requires a shared artifact mount. Preserve
   the authenticated download contract from [api/AGENTS.md](../../api/AGENTS.md)

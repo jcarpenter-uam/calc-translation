@@ -1,6 +1,7 @@
-from sqlalchemy import Column, DateTime, ForeignKey, Integer, Text, UniqueConstraint, text
+from sqlalchemy import Column, ForeignKey, Integer, Text, UniqueConstraint, text
 
 from core.orm import Base
+from .types import UTCDateTime
 
 
 class Transcript(Base):
@@ -13,4 +14,4 @@ class Transcript(Base):
     meeting_id = Column(Text, ForeignKey("meetings.id", ondelete="CASCADE"))
     language_code = Column(Text, nullable=False)
     file_name = Column(Text, nullable=False)
-    creation_date = Column(DateTime(timezone=True), nullable=False, server_default=text("CURRENT_TIMESTAMP"))
+    creation_date = Column(UTCDateTime(), nullable=False, server_default=text("CURRENT_TIMESTAMP"))

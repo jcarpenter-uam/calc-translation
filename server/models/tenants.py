@@ -1,7 +1,7 @@
-from sqlalchemy import Column, ForeignKey, Text, UniqueConstraint, text
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy import Column, ForeignKey, Text, UniqueConstraint, Uuid
 
 from core.orm import Base
+from .types import TenantConfigId
 
 
 class Tenant(Base):
@@ -25,7 +25,7 @@ class TenantAuthConfig(Base):
         UniqueConstraint("tenant_id", "provider_type", name="uq_tenant_provider"),
     )
 
-    id = Column(UUID(as_uuid=False), primary_key=True, server_default=text("gen_random_uuid()"))
+    id = Column(Uuid(as_uuid=False), primary_key=True, server_default=TenantConfigId())
     tenant_id = Column(Text, ForeignKey("tenants.tenant_id", ondelete="CASCADE"))
     provider_type = Column(Text, nullable=False)
     client_id = Column(Text, nullable=False)

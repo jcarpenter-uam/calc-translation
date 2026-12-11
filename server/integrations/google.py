@@ -17,7 +17,7 @@ from models.tenants import Tenant, TenantAuthConfig, TenantDomain
 from models.users import User
 from pydantic import BaseModel
 from sqlalchemy import select, update
-from sqlalchemy.dialects.postgresql import insert
+from core.orm import upsert
 
 logger = logging.getLogger(__name__)
 
@@ -249,7 +249,7 @@ async def handle_callback(request: Request) -> RedirectResponse:
         language = cookie_data.get("language", "en")
 
         async with AsyncSessionLocal() as session:
-            user_stmt = insert(User).values(id=user_id, name=name, email=email, language_code=language)
+            user_stmt = upsert(User).values(id=user_id, name=name, email=email, language_code=language)
             user_stmt = user_stmt.on_conflict_do_update(
                 index_elements=[User.id],
                 set_={
@@ -260,7 +260,7 @@ async def handle_callback(request: Request) -> RedirectResponse:
             )
             await session.execute(user_stmt)
 
-            int_stmt = insert(Integration).values(
+            int_stmt = upsert(Integration).values(
                 user_id=user_id,
                 platform="google",
                 platform_user_id=user_id,

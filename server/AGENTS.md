@@ -4,7 +4,8 @@ Applies on top of [root AGENTS.md](../AGENTS.md).
 
 ## Shape And Startup
 
-`main.py` initializes shared services, PostgreSQL, Redis, and viewer coordination, and
+`main.py` initializes shared services, the database and live-store backends, and
+viewer coordination, and
 mounts router factories from `api/`. It serves the Vite bundle from `web/dist`; unknown
 `/api` or `/ws` paths must not fall back to HTML. Keep HTTP handlers thin and put session
 and integration work with the owning service.
@@ -14,16 +15,20 @@ and integration work with the owning service.
   independently as `python -m integrations.zoom_rtms`.
 - In Docker, `core/process_supervisor.py` runs the two processes. Standalone-only
   deployments should not need bridge credentials or a running bridge.
-- `core/orm.py` uses async SQLAlchemy; startup creates declared tables and applies
-  `models.POST_CREATE_STATEMENTS`. Update `models/` and verify existing databases
+- `core/orm.py` uses async SQLAlchemy. Startup creates declared tables and applies
+  `models.POST_CREATE_STATEMENTS` only on PostgreSQL. Update `models/` and verify both dialects
   when changing stored contracts; do not rely on table creation to migrate existing data.
 
 ## Configuration And Storage
 
 - Use `env.example` as the template for `server/env`. `core/config.py` also accepts
   `server/.env`; process environment takes precedence. Never load real settings into tests.
-- PostgreSQL owns users, tenants, meetings, calendars, and artifact records. Redis owns
-  live session metadata, leases, transcript history, and inter-instance messages.
+- Without `DATABASE_URL`, durable records use `server/data/database.db` locally
+  (`/server/data/database.db` in Docker). Set `DATABASE_URL` for PostgreSQL.
+- Without `REDIS_URL`, live metadata, leases, and history are process-local.
+  Run one API worker and one replica in that mode. Redis is required for
+  cross-instance coordination. Configured database or Redis connection failures do
+  not select a fallback. SQLite does not automatically import PostgreSQL data.
 - `server/output/` and `server/logs/` are runtime directories (`/app/output` and
   `/app/logs` in Docker). Only serve artifacts through the appropriate authenticated
   routes. Replicas serving transcript files need a common output mount.

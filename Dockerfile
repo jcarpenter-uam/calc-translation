@@ -19,7 +19,8 @@ LABEL org.opencontainers.image.source="https://github.com/jcarpenter-uam/calc-tr
 ENV PYTHONUNBUFFERED=1 \
   PIP_NO_CACHE_DIR=off \
   PIP_DISABLE_PIP_VERSION_CHECK=on \
-  PIP_DEFAULT_TIMEOUT=100
+  PIP_DEFAULT_TIMEOUT=100 \
+  SQLITE_PATH=/server/data/database.db
 
 WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends tini ca-certificates \
@@ -39,10 +40,8 @@ COPY server/api ./api/
 COPY server/integrations ./integrations/
 COPY server/services ./services/
 COPY server/models ./models/
-RUN mkdir -p /app/logs
-RUN mkdir -p /app/output
-
-RUN chown -R calc-translator:calc-translator /app
+RUN mkdir -p /app/logs /app/output /server/data \
+    && chown -R calc-translator:calc-translator /app /server/data
 
 USER calc-translator
 

@@ -1,5 +1,7 @@
 import sys
+from pathlib import Path
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from core.rtms_metrics import DEFAULT_RTMS_METRICS_FILE
@@ -23,13 +25,24 @@ class Settings(BaseSettings):
     ALIBABA_API_KEY: str = ""
 
     MAX_CACHE_MB: int = 10
-    REDIS_URL: str = "redis://localhost:6379/0"
+    MAX_MEMORY_CACHE_MB: int = 128
+    REDIS_URL: str | None = None
     REDIS_KEY_PREFIX: str = "calc-translation"
     RECEIVER_LEASE_TTL_SECONDS: int = 30
     RECEIVER_LEASE_HEARTBEAT_SECONDS: int = 10
     RECEIVER_LEASE_WAIT_SECONDS: int = 6
 
-    DATABASE_URL: str
+    DATABASE_URL: str | None = None
+    SQLITE_PATH: Path = Path(__file__).resolve().parents[1] / "data" / "database.db"
+
+    @field_validator("DATABASE_URL", "REDIS_URL", mode="before")
+    @classmethod
+    def _optional_backend_url(cls, value):
+        if isinstance(value, str):
+            value = value.strip()
+            if value.lower() in {"", "null", "none"}:
+                return None
+        return value
 
     ENCRYPTION_KEY: str
     JWT_SECRET_KEY: str

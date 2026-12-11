@@ -8,22 +8,45 @@ the same container. Both run as non-root.
 
 1. Save your configuration as `server/env`, using
    [`server/env.example`](server/env.example) as a template. Keep it untracked.
-   `CALC_ENV_FILE` can point Compose to another file.
-2. Set `DATABASE_URL` and `REDIS_URL` for your PostgreSQL and Redis services, then
-   run `docker compose up -d` from the repository root. For disposable local
-   testing, run `docker compose --profile local-infra up -d` instead. Within
-   Compose the database and Redis hosts are `postgres` and `redis`; the example
-   database user and database are `calc` and `calc_translation`. If you set
-   `CALC_POSTGRES_PASSWORD`, use the same password in `DATABASE_URL`. Do not
-   use the development password in production.
+   Set your provider credentials, `JWT_SECRET_KEY`, and a Fernet
+   `ENCRYPTION_KEY`. Use real secrets for deployment and keep them out of the image.
+2. From the repository root, start the app container:
+
+   ```sh
+   docker run -d --name calc-translation --restart unless-stopped \
+     --env-file server/env \
+     -p 127.0.0.1:8000:8000 -p 127.0.0.1:8080:8080 \
+     -v calc-translation-data:/server/data \
+     -v calc-translation-output:/app/output \
+     -v calc-translation-logs:/app/logs \
+     ghcr.io/jcarpenter-uam/calc-translation/translation-server:latest
+   ```
+
+   Omit the `8080` port mapping if Zoom is disabled.
 3. Point public app traffic to port `8000` and preserve WebSocket upgrade
    headers at the proxy. Route the public HTTPS Zoom webhook URL ending in
-   `/zoom` to port `8080`. The [Compose file](compose.yaml) binds host ports to
-   loopback by default; a containerized proxy can instead use the Compose network.
+   `/zoom` to port `8080`. For a containerized proxy, attach the app and proxy
+   to the same Docker network instead of publishing ports on the host.
 
 Release CI builds from Git. For a local image build, use a clean checkout or
 `git archive --format=tar.gz HEAD | docker build -t calc-translation:local -`.
 Do not build from a working tree containing local secrets or build artifacts.
+
+## Storage modes
+
+- **Database:** Leave `DATABASE_URL` blank or unset for SQLite. The database
+  is `/server/data/database.db` in Docker and `server/data/database.db` for
+  direct development. Mount the **directory** to keep the database and its WAL
+  files together. Set `DATABASE_URL` to keep using PostgreSQL. Changing storage
+  modes does not migrate data; keep your configured URL and credentials for an
+  existing PostgreSQL deployment.
+- **Live sessions:** Leave `REDIS_URL` blank or unset for process-local memory.
+  Use **one API worker and one app replica** in this mode. Live captions,
+  history, leases, and other live coordination state are lost on restart.
+  SQLite records and exported transcripts on mounted volumes are not lost.
+  Set `REDIS_URL` for shared live state across app instances.
+- Configured PostgreSQL or Redis endpoints must be reachable. Unavailable
+  endpoints fail startup rather than automatically selecting the fallback.
 
 ## Provider settings
 
@@ -55,11 +78,11 @@ Never route the same meeting to both bridges.
   monitoring network or proxy.
 - For an external Python bridge, set `ZM_RTMS_METRICS_FILE` in both processes to
   the same private shared path if you want its metrics included.
-- Keep PostgreSQL data, Redis configuration, app secrets, and the `/app/output`
-  and `/app/logs` mounts when upgrading. Replicas serving transcript downloads
-  need a shared `/app/output` mount. If you previously used the old Compose
-  project's default name `deploy`, run `docker compose -p deploy up -d` to
-  keep using its volumes.
+- Keep existing database configuration, app secrets, and output/log volumes
+  when upgrading. When moving off Compose, use `docker volume ls` to find your
+  existing volumes and pass those names to `docker run` instead of the example
+  names above. Replicas serving transcript downloads need a shared `/app/output`
+  mount.
 - To roll back Zoom ingest, disable the built-in bridge, start the previously
   published Node bridge image, and route the webhook back to it. During that
   rollback, scrape the old bridge's metrics separately.

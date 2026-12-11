@@ -1,7 +1,6 @@
 from sqlalchemy import (
     CheckConstraint,
     Column,
-    DateTime,
     ForeignKey,
     Index,
     Integer,
@@ -10,6 +9,7 @@ from sqlalchemy import (
 )
 
 from core.orm import Base
+from .types import UTCDateTime
 
 
 class Review(Base):
@@ -26,7 +26,7 @@ class Review(Base):
     rating = Column(Integer, nullable=False)
     note = Column(Text, nullable=True)
     created_at = Column(
-        DateTime(timezone=True),
+        UTCDateTime(),
         nullable=False,
         server_default=text("CURRENT_TIMESTAMP"),
     )

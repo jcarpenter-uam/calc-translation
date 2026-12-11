@@ -12,7 +12,7 @@ from models.integrations import Integration
 from models.meetings import Meeting
 from pydantic import BaseModel
 from sqlalchemy import select
-from sqlalchemy.dialects.postgresql import insert
+from core.orm import upsert
 
 logger = logging.getLogger(__name__)
 
@@ -88,7 +88,7 @@ async def create_standalone_session(
                     detail="User must be authenticated with a valid provider (Microsoft or Google) to host.",
                 )
 
-            stmt = insert(Meeting).values(
+            stmt = upsert(Meeting).values(
                 id=meeting_uuid,
                 integration_id=integration.id,
                 passcode=None,

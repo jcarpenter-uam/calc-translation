@@ -1,6 +1,7 @@
-from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Index, Integer, Text, text
+from sqlalchemy import Boolean, Column, ForeignKey, Index, Integer, Text, text
 
 from core.orm import Base
+from .types import UTCDateTime
 
 
 class BugReport(Base):
@@ -22,7 +23,7 @@ class BugReport(Base):
     log_file_name = Column(Text, nullable=True)
     is_resolved = Column(Boolean, nullable=False, server_default=text("false"))
     created_at = Column(
-        DateTime(timezone=True),
+        UTCDateTime(),
         nullable=False,
         server_default=text("CURRENT_TIMESTAMP"),
     )

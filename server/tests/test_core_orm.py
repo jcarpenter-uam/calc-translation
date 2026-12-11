@@ -1,3 +1,5 @@
+from types import SimpleNamespace
+
 import pytest
 
 from core import orm
@@ -16,7 +18,7 @@ def test_to_sqlalchemy_database_url_variants():
         orm._to_sqlalchemy_database_url("postgresql+asyncpg://u:p@h/db")
         == "postgresql+asyncpg://u:p@h/db"
     )
-    assert orm._to_sqlalchemy_database_url("sqlite:///tmp.db") == "sqlite:///tmp.db"
+    assert orm._to_sqlalchemy_database_url("sqlite:///tmp.db") == "sqlite+aiosqlite:///tmp.db"
 
 
 @pytest.mark.asyncio
@@ -61,6 +63,8 @@ async def test_init_orm_runs_create_all_and_post_statements(monkeypatch):
             return False
 
     class FakeEngine:
+        dialect = SimpleNamespace(name="postgresql")
+
         def begin(self):
             return FakeBeginCtx()
 

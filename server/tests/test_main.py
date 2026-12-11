@@ -38,6 +38,9 @@ async def test_startup_and_shutdown_events(monkeypatch):
     async def fake_init_db():
         calls.append("db.init")
 
+    async def fake_close_db():
+        calls.append("db.close")
+
     async def fake_close_receiver():
         calls.append("receiver.close")
 
@@ -48,6 +51,7 @@ async def test_startup_and_shutdown_events(monkeypatch):
     monkeypatch.setattr(main, "init_http_client", fake_init_http)
     monkeypatch.setattr(main, "close_http_client", fake_close_http)
     monkeypatch.setattr(main.db, "init_db", fake_init_db)
+    monkeypatch.setattr(main.db, "close_db", fake_close_db)
     monkeypatch.setattr(main, "close_receiver_resources", fake_close_receiver)
 
     await main.startup_event()
@@ -56,7 +60,7 @@ async def test_startup_and_shutdown_events(monkeypatch):
     assert calls[:4] == ["http.init", "db.init", "cache.ping", "viewer.start"]
 
     await main.shutdown_event()
-    assert calls[-4:] == ["receiver.close", "viewer.close", "cache.close", "http.close"]
+    assert calls[-5:] == ["receiver.close", "viewer.close", "cache.close", "db.close", "http.close"]
 
 
 @pytest.mark.asyncio

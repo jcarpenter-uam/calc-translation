@@ -14,7 +14,7 @@ from models.calendar_events import CalendarEvent as CalendarEventModel
 from models.integrations import Integration
 from pydantic import BaseModel
 from sqlalchemy import and_, select
-from sqlalchemy.dialects.postgresql import insert
+from core.orm import upsert
 
 logger = logging.getLogger(__name__)
 
@@ -281,7 +281,7 @@ def create_calender_router() -> APIRouter:
                     ):
                         display_loc = "Zoom Meeting"
 
-                    stmt = insert(CalendarEventModel).values(
+                    stmt = upsert(CalendarEventModel).values(
                         id=ev["id"],
                         user_id=user_id,
                         subject=ev["subject"],

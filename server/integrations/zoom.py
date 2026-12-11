@@ -15,7 +15,7 @@ from models.integrations import Integration
 from models.meetings import Meeting
 from pydantic import BaseModel
 from sqlalchemy import select, update
-from sqlalchemy.dialects.postgresql import insert
+from core.orm import upsert
 
 logger = logging.getLogger(__name__)
 
@@ -68,7 +68,7 @@ async def exchange_code_for_token(code: str, redirect_uri: str, user_id: str):
             expires_at = int(time.time()) + token_data["expires_in"]
 
             async with AsyncSessionLocal() as session:
-                stmt = insert(Integration).values(
+                stmt = upsert(Integration).values(
                     user_id=user_id,
                     platform="zoom",
                     platform_user_id=zoom_user_id,
@@ -223,7 +223,7 @@ async def get_meeting_data(
             parsed_start_time = datetime.fromisoformat(start_time_str) if start_time_str else None
 
             async with AsyncSessionLocal() as session:
-                stmt = insert(Meeting).values(
+                stmt = upsert(Meeting).values(
                     id=real_uuid,
                     integration_id=integration_id,
                     passcode=passcode,
@@ -244,7 +244,7 @@ async def get_meeting_data(
             real_uuid = meeting_uuid
             try:
                 async with AsyncSessionLocal() as session:
-                    stmt = insert(Meeting).values(
+                    stmt = upsert(Meeting).values(
                         id=real_uuid,
                         integration_id=integration_id,
                         passcode="",

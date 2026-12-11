@@ -11,7 +11,7 @@ from core.db import AsyncSessionLocal
 from core.logging_setup import log_step, message_id_var, session_id_var
 from models.transcripts import Transcript
 from .artifacts import write_text_atomically
-from sqlalchemy.dialects.postgresql import insert
+from core.orm import upsert
 
 logger = logging.getLogger(__name__)
 
@@ -257,7 +257,7 @@ async def create_vtt_file(
             )
 
             async with AsyncSessionLocal() as session:
-                stmt = insert(Transcript).values(
+                stmt = upsert(Transcript).values(
                     meeting_id=session_id,
                     language_code=language_code,
                     file_name=filename,

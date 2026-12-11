@@ -30,6 +30,7 @@ from fastapi.staticfiles import StaticFiles
 from services.live.backfill import BackfillService
 from services.live.cache import TranscriptCache
 from services.live.connection_manager import ConnectionManager
+from services.live.memory_cache import MemoryTranscriptCache
 from services.live.receiver import close_receiver_resources
 from services.post_meeting.summary import SummaryService
 
@@ -53,7 +54,7 @@ async def startup_event():
     await viewer_manager.start()
 
 
-transcript_cache = TranscriptCache()
+transcript_cache = TranscriptCache() if settings.REDIS_URL else MemoryTranscriptCache()
 viewer_manager = ConnectionManager(cache=transcript_cache)
 
 
@@ -62,6 +63,7 @@ async def shutdown_event():
     await close_receiver_resources()
     await viewer_manager.close()
     await transcript_cache.close()
+    await db.close_db()
     await close_http_client()
 
 transcribe_router = create_transcribe_router(viewer_manager=viewer_manager)

@@ -75,6 +75,7 @@ class FakeTask:
 
 def build_manager(monkeypatch):
     fake_redis = FakeRedis()
+    monkeypatch.setattr("services.live.connection_manager.settings.REDIS_URL", "redis://example.test/0")
     monkeypatch.setattr("services.live.connection_manager.aioredis.from_url", lambda *a, **k: fake_redis)
     mgr = ConnectionManager(cache=FakeCache())
     return mgr, fake_redis

@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response, status
 from models.tenants import Tenant, TenantAuthConfig, TenantDomain
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import delete, func, select, update
-from sqlalchemy.dialects.postgresql import insert
+from core.orm import upsert
 
 logger = logging.getLogger(__name__)
 
@@ -131,7 +131,7 @@ def create_tenant_router() -> APIRouter:
             try:
                 async with AsyncSessionLocal() as session:
                     await session.execute(
-                        insert(Tenant)
+                        upsert(Tenant)
                         .values(tenant_id=tenant.tenant_id, organization_name=tenant.organization_name)
                         .on_conflict_do_update(
                             index_elements=[Tenant.tenant_id],
@@ -139,7 +139,7 @@ def create_tenant_router() -> APIRouter:
                         )
                     )
 
-                    auth_stmt = insert(TenantAuthConfig).values(
+                    auth_stmt = upsert(TenantAuthConfig).values(
                         tenant_id=tenant.tenant_id,
                         provider_type=tenant.provider_type,
                         client_id=tenant.client_id,
@@ -161,7 +161,7 @@ def create_tenant_router() -> APIRouter:
                     )
                     for d_entry in tenant.domains or []:
                         await session.execute(
-                            insert(TenantDomain)
+                            upsert(TenantDomain)
                             .values(
                                 domain=d_entry.domain,
                                 tenant_id=tenant.tenant_id,
@@ -255,7 +255,7 @@ def create_tenant_router() -> APIRouter:
                                     detail=f"Client ID and Secret are required when adding a new {provider} configuration.",
                                 )
                             await session.execute(
-                                insert(TenantAuthConfig).values(
+                                upsert(TenantAuthConfig).values(
                                     tenant_id=tenant_id,
                                     provider_type=provider,
                                     client_id=c_id,
@@ -270,7 +270,7 @@ def create_tenant_router() -> APIRouter:
                             domain_value = d_entry.domain if isinstance(d_entry, DomainEntry) else d_entry["domain"]
                             provider_value = d_entry.provider if isinstance(d_entry, DomainEntry) else d_entry.get("provider")
                             await session.execute(
-                                insert(TenantDomain)
+                                upsert(TenantDomain)
                                 .values(domain=domain_value, tenant_id=tenant_id, provider_type=provider_value)
                                 .on_conflict_do_update(
                                     index_elements=[TenantDomain.domain],

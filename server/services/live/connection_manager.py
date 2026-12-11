@@ -13,12 +13,14 @@ from typing import Any, Callable, Dict, List, Set
 from core.config import settings
 from core.db import AsyncSessionLocal
 from core.logging_setup import log_step, session_id_var
+from core.orm import using_sqlite
 from fastapi import WebSocket
 from redis import asyncio as aioredis
 from redis.exceptions import RedisError
 from sqlalchemy import text
 
 from .cache import TranscriptCache
+from .memory_cache import MemoryTranscriptCache
 from .viewer_delivery import ViewerDelivery
 
 logger = logging.getLogger(__name__)
@@ -27,7 +29,7 @@ logger = logging.getLogger(__name__)
 class ConnectionManager:
     """Manages active WebSocket connections, segmented by session_id."""
 
-    def __init__(self, cache: TranscriptCache):
+    def __init__(self, cache: TranscriptCache | MemoryTranscriptCache):
         """Initializes the manager with connections and a transcript cache."""
         self.sessions: Dict[str, List[WebSocket]] = {}
         self.active_transcription_sessions: Dict[str, Dict[str, Any]] = {}
@@ -45,8 +47,9 @@ class ConnectionManager:
         self.cache = cache
         self._session_lock = threading.Lock()
         self._instance_id = str(uuid.uuid4())
-        self._redis = aioredis.from_url(
-            settings.REDIS_URL, encoding="utf-8", decode_responses=True
+        self._redis = (
+            aioredis.from_url(settings.REDIS_URL, encoding="utf-8", decode_responses=True)
+            if settings.REDIS_URL else None
         )
         self._redis_prefix = settings.REDIS_KEY_PREFIX
         self._active_sessions_key = f"{self._redis_prefix}:session:active_ids"
@@ -55,6 +58,7 @@ class ConnectionManager:
             f"{self._redis_prefix}:control:{self._instance_id}"
         )
         self._pubsub_task: asyncio.Task | None = None
+        self._local_controls: dict[tuple[str, str, str], asyncio.Task] = {}
 
         with log_step("CONN-MANAGER"):
             logger.debug(
@@ -62,7 +66,7 @@ class ConnectionManager:
             )
 
     async def start(self):
-        if not self._pubsub_task:
+        if self._redis is not None and not self._pubsub_task:
             self._pubsub_task = asyncio.create_task(self._run_pubsub())
 
     async def _run_pubsub(self):
@@ -84,7 +88,13 @@ class ConnectionManager:
             self._pubsub_task = None
         await asyncio.gather(*(delivery.close() for delivery in self._viewer_deliveries.values()))
         self._viewer_deliveries.clear()
-        await self._redis.aclose()
+        tasks = list(self._local_controls.values())
+        for task in tasks:
+            task.cancel()
+        if tasks:
+            await asyncio.gather(*tasks, return_exceptions=True)
+        if self._redis is not None:
+            await self._redis.aclose()
 
     def _session_meta_key(self, session_id: str) -> str:
         return f"{self._redis_prefix}:session:{session_id}:meta"
@@ -111,6 +121,11 @@ class ConnectionManager:
         ]
 
     async def get_global_active_sessions(self) -> List[Dict[str, Any]]:
+        if self._redis is None:
+            return [
+                self._describe_session(session_id, {**data, "owner_instance": self._instance_id})
+                for session_id, data in self.active_transcription_sessions.items()
+            ]
         sessions: List[Dict[str, Any]] = []
         session_ids = await self._redis.smembers(self._active_sessions_key)
         for session_id in session_ids:
@@ -122,24 +137,26 @@ class ConnectionManager:
                 await self._redis.srem(self._active_sessions_key, session_id)
                 continue
 
-            local_sockets = self.sessions.get(session_id, [])
-            language_counts = {}
-            for ws in local_sockets:
-                lang = self.socket_languages.get(ws, "unknown")
-                language_counts[lang] = language_counts.get(lang, 0) + 1
-
-            sessions.append(
-                {
-                    "session_id": session_id,
-                    "integration": data.get("integration"),
-                    "start_time": data.get("start_time"),
-                    "shared_two_way_mode": data.get("shared_two_way_mode") == "1",
-                    "owner_instance": data.get("owner_instance"),
-                    "viewers": len(local_sockets),
-                    "viewer_languages": language_counts,
-                }
-            )
+            sessions.append(self._describe_session(
+                session_id, {**data, "shared_two_way_mode": data.get("shared_two_way_mode") == "1"}
+            ))
         return sessions
+
+    def _describe_session(self, session_id: str, data: dict) -> dict:
+        local_sockets = self.sessions.get(session_id, [])
+        language_counts: dict[str, int] = {}
+        for socket in local_sockets:
+            language = self.socket_languages.get(socket, "unknown")
+            language_counts[language] = language_counts.get(language, 0) + 1
+        return {
+            "session_id": session_id,
+            "integration": data.get("integration"),
+            "start_time": data.get("start_time"),
+            "shared_two_way_mode": data.get("shared_two_way_mode", False),
+            "owner_instance": data.get("owner_instance"),
+            "viewers": len(local_sockets),
+            "viewer_languages": language_counts,
+        }
 
     def is_session_active(self, session_id: str) -> bool:
         """Checks if a transcription session is currently active."""
@@ -148,6 +165,8 @@ class ConnectionManager:
     async def is_session_active_global(self, session_id: str) -> bool:
         if session_id in self.active_transcription_sessions:
             return True
+        if self._redis is None:
+            return False
         meta_key = self._session_meta_key(session_id)
         is_active = (await self._redis.hget(meta_key, "active")) == "1"
         if not is_active:
@@ -157,6 +176,8 @@ class ConnectionManager:
     async def get_session_metadata_global(self, session_id: str) -> Dict[str, Any]:
         if session_id in self.active_transcription_sessions:
             return self.active_transcription_sessions[session_id]
+        if self._redis is None:
+            return {}
         meta_key = self._session_meta_key(session_id)
         data = await self._redis.hgetall(meta_key)
         if not data:
@@ -345,27 +366,23 @@ class ConnectionManager:
     async def _publish_control_to_owner(
         self, session_id: str, command: str, language_code: str
     ):
+        control = {"session_id": session_id, "command": command, "language_code": language_code}
+        if self._redis is None:
+            key = (session_id, command, language_code)
+            if key not in self._local_controls:
+                task = asyncio.create_task(self._handle_control_message(control))
+                self._local_controls[key] = task
+                task.add_done_callback(lambda _: self._local_controls.pop(key, None))
+            return
+
         meta_key = self._session_meta_key(session_id)
         owner_instance = await self._redis.hget(meta_key, "owner_instance")
         if not owner_instance:
-            await self._handle_control_message(
-                {
-                    "session_id": session_id,
-                    "command": command,
-                    "language_code": language_code,
-                }
-            )
+            await self._handle_control_message(control)
             return
 
         channel = f"{self._redis_prefix}:control:{owner_instance}"
-        payload = json.dumps(
-            {
-                "session_id": session_id,
-                "command": command,
-                "language_code": language_code,
-            },
-            separators=(",", ":"),
-        )
+        payload = json.dumps(control, separators=(",", ":"))
         await self._redis.publish(channel, payload)
 
     async def _record_attendee(self, session_id: str, user_id: str):
@@ -376,17 +393,21 @@ class ConnectionManager:
             return
         try:
             async with AsyncSessionLocal() as session:
-                await session.execute(
-                    text(
-                        """
+                if using_sqlite():
+                    statement = """
+                        UPDATE meetings
+                        SET attendees = json_insert(COALESCE(attendees, '[]'), '$[#]', :user_id)
+                        WHERE id = :session_id AND NOT EXISTS (
+                            SELECT 1 FROM json_each(meetings.attendees) WHERE value = :user_id
+                        )
+                    """
+                else:
+                    statement = """
                         UPDATE meetings
                         SET attendees = array_append(COALESCE(attendees, '{}'), :user_id)
-                        WHERE id = :session_id
-                          AND (:user_id <> ALL(COALESCE(attendees, '{}')));
-                        """
-                    ),
-                    {"user_id": user_id, "session_id": session_id},
-                )
+                        WHERE id = :session_id AND (:user_id <> ALL(COALESCE(attendees, '{}')))
+                    """
+                await session.execute(text(statement), {"user_id": user_id, "session_id": session_id})
                 await session.commit()
                 logger.debug(f"Recorded attendee {user_id} for session {session_id}")
         except Exception as e:
@@ -638,17 +659,18 @@ class ConnectionManager:
 
         if payload.get("message_id") and effective_payload_lang:
             await self.cache.process_message(session_id, effective_payload_lang, payload)
-        envelope = json.dumps(
-            {
-                "session_id": session_id,
-                "sender_instance": self._instance_id,
-                "shared_two_way_mode": is_shared_two_way_mode,
-                "payload": payload,
-            },
-            separators=(",", ":"),
-        )
         try:
-            await self._redis.publish(self._session_events_channel(session_id), envelope)
+            if self._redis is not None:
+                envelope = json.dumps(
+                    {
+                        "session_id": session_id,
+                        "sender_instance": self._instance_id,
+                        "shared_two_way_mode": is_shared_two_way_mode,
+                        "payload": payload,
+                    },
+                    separators=(",", ":"),
+                )
+                await self._redis.publish(self._session_events_channel(session_id), envelope)
         finally:
             routing_token = self._remote_routing.set(is_shared_two_way_mode)
             try:
@@ -685,17 +707,18 @@ class ConnectionManager:
                 }
                 self.active_transcription_sessions[session_id] = session_data
 
-            await self._redis.hset(
-                self._session_meta_key(session_id),
-                mapping={
-                    "active": "1",
-                    "integration": integration,
-                    "start_time": session_data["start_time"],
-                    "shared_two_way_mode": "1" if shared_two_way_mode else "0",
-                    "owner_instance": self._instance_id,
-                },
-            )
-            await self._redis.sadd(self._active_sessions_key, session_id)
+            if self._redis is not None:
+                await self._redis.hset(
+                    self._session_meta_key(session_id),
+                    mapping={
+                        "active": "1",
+                        "integration": integration,
+                        "start_time": session_data["start_time"],
+                        "shared_two_way_mode": "1" if shared_two_way_mode else "0",
+                        "owner_instance": self._instance_id,
+                    },
+                )
+                await self._redis.sadd(self._active_sessions_key, session_id)
 
             # Viewers can connect while the meeting is still in waiting state.
             # Once this session flips to active, persist those users as attendees.
@@ -736,8 +759,9 @@ class ConnectionManager:
                         del self.cleanup_tasks[session_id]
 
             if integration is not None:
-                await self._redis.delete(self._session_meta_key(session_id))
-                await self._redis.srem(self._active_sessions_key, session_id)
+                if self._redis is not None:
+                    await self._redis.delete(self._session_meta_key(session_id))
+                    await self._redis.srem(self._active_sessions_key, session_id)
                 with log_step("CONN-MANAGER"):
                     logger.info(
                         f"Transcription session deregistered for integration '{integration}'."

@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response, status
 from models.users import User
 from pydantic import BaseModel
 from sqlalchemy import delete, select, update
-from sqlalchemy.dialects.postgresql import insert
+from core.orm import upsert
 
 logger = logging.getLogger(__name__)
 
@@ -154,7 +154,7 @@ def create_user_router() -> APIRouter:
     @router.put("/{user_id}", response_model=UserResponse, dependencies=[Depends(get_admin_user_payload)])
     async def update_user(user_id: str, user_update: UserUpdate):
         with log_step(LOG_STEP):
-            stmt = insert(User).values(
+            stmt = upsert(User).values(
                 id=user_id,
                 name=user_update.name,
                 email=user_update.email,

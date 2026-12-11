@@ -11,7 +11,8 @@ CALC Translation provides live transcription and translated captions for Zoom me
 standalone microphone sessions. It supports late-join backfill, WebVTT downloads, localized
 summaries and email, calendar integration, and administration.
 
-- `server/`: FastAPI with async SQLAlchemy, PostgreSQL, and Redis. `server/main.py` starts
+- `server/`: FastAPI with async SQLAlchemy, SQLite or PostgreSQL, and local live storage
+  or Redis. `server/main.py` starts
   the API and serves the built web client. The Python Zoom RTMS bridge is a separate process.
 - `clients/web/`: npm-managed React/Vite application. Entrypoints are
   `clients/web/src/main.jsx` and `clients/web/src/App.jsx`.
@@ -29,9 +30,10 @@ summaries and email, calendar integration, and administration.
 - **Separate an interrupted stream from a finished meeting.** Reconnects and Zoom standby
   promotion must not finalize the transcript or send attendee mail. Preserve caption
   ordering, final text, and replay when optimizing delivery.
-- **Use the correct storage boundary.** PostgreSQL stores durable records; Redis holds
-  live history and coordinates across API instances. Sockets and vendor connections are
-  process-local. Transcript downloads across replicas require the same output mount.
+- **Use the correct storage boundary.** SQLite or PostgreSQL stores durable records.
+  Live history and ownership use process-local memory without Redis; only configured
+  Redis coordinates across API instances. Memory mode requires one API worker and one
+  replica. Transcript downloads across replicas require the same output mount.
 - **Edit source, not generated or private files.** Do not commit `server/env`, credentials,
   meeting artifacts, logs, generated bundles, or install outputs. Treat the desktop
   submodule as a separate repository; do not change its checkout or pointer incidentally.
@@ -69,8 +71,9 @@ provider checks are opt-in; report when they were not run.
 The root `Dockerfile` builds the web client, then runs FastAPI on `8000` and the optional
 Zoom RTMS bridge on `8080` under `server/core/process_supervisor.py`. Route the signed
 Zoom webhook to `:8080/zoom`. Scrape only `:8000/api/metrics` for both processes.
-PostgreSQL and Redis are separate services; the root `compose.yaml` has an optional
-`local-infra` profile. Check [`HOW-TO.md`](HOW-TO.md) for configuration, rollback, and
+PostgreSQL and Redis are optional external services. The default deployment keeps
+SQLite at `/server/data/database.db` and live state in memory. Check
+[`HOW-TO.md`](HOW-TO.md) for configuration, rollback, and
 live acceptance. Release builds use the committed Git context.
 
 ## Routing Table — Working Here → Read These Guides

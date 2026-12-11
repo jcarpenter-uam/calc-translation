@@ -19,10 +19,13 @@ def main():
     if zoom_requested:
         subprocess.run([sys.executable, "-c", "import rtms"], check=True)
 
-    api = subprocess.Popen([
+    api_command = [
         sys.executable, "-m", "uvicorn", "main:app", "--host", "0.0.0.0",
         "--ws", "websockets-sansio", "--timeout-graceful-shutdown", "15",
-    ])
+    ]
+    if os.environ.get("REDIS_URL", "").strip().lower() in {"", "null", "none"}:
+        api_command.extend(["--workers", "1"])
+    api = subprocess.Popen(api_command)
     zoom = None
     next_launch = 0.0
     delay = 1

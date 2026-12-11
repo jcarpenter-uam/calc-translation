@@ -14,7 +14,7 @@ from models.summaries import Summary
 from models.users import User
 from .artifacts import write_text_atomically
 from sqlalchemy import select
-from sqlalchemy.dialects.postgresql import insert
+from core.orm import upsert
 
 logger = logging.getLogger(__name__)
 
@@ -119,7 +119,7 @@ class SummaryService:
                     await self._write_text_file(path, summary_text)
 
                     async with AsyncSessionLocal() as session:
-                        stmt = insert(Summary).values(
+                        stmt = upsert(Summary).values(
                             meeting_id=session_id,
                             language_code=target_lang,
                             file_name=filename,

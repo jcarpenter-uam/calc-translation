@@ -16,7 +16,7 @@ from models.tenants import Tenant, TenantAuthConfig, TenantDomain
 from models.users import User
 from pydantic import BaseModel
 from sqlalchemy import select, update
-from sqlalchemy.dialects.postgresql import insert
+from core.orm import upsert
 
 logger = logging.getLogger(__name__)
 
@@ -232,7 +232,7 @@ async def handle_callback(request: Request) -> RedirectResponse:
         expires_at = int(time.time()) + token_response.get("expires_in", 3599)
 
         async with AsyncSessionLocal() as session:
-            user_stmt = insert(User).values(
+            user_stmt = upsert(User).values(
                 id=user_id,
                 name=user_name,
                 email=user_email,
@@ -248,7 +248,7 @@ async def handle_callback(request: Request) -> RedirectResponse:
             )
             await session.execute(user_stmt)
 
-            int_stmt = insert(Integration).values(
+            int_stmt = upsert(Integration).values(
                 user_id=user_id,
                 platform="microsoft",
                 platform_user_id=user_id,

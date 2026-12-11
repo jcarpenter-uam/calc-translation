@@ -1,7 +1,7 @@
 import logging
 
 from core.logging_setup import log_step
-from core.orm import AsyncSessionLocal, init_orm
+from core.orm import AsyncSessionLocal, engine, init_orm
 
 logger = logging.getLogger(__name__)
 
@@ -20,4 +20,8 @@ async def init_db() -> None:
         raise
 
 
-__all__ = ["AsyncSessionLocal", "init_db"]
+async def close_db() -> None:
+    await engine.dispose()
+
+
+__all__ = ["AsyncSessionLocal", "close_db", "init_db"]

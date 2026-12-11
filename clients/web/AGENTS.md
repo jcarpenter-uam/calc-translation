@@ -15,13 +15,15 @@ Applies on top of [root AGENTS.md](../../AGENTS.md).
   Never call provider APIs with service credentials or log token-bearing URLs.
 - `dist/` is generated. FastAPI serves the built SPA in production; use the
   Vite development workflow for local UI iteration.
-- The Electron client is a separate submodule. For shared contract changes,
-  inspect the affected desktop flow without editing its build outputs or changing
-  its pointer incidentally.
+- Reuse `@calc-translation/ui` for shared controls and rendering. Keep browser
+  requests, auth providers, and route composition local; see the
+  [shared UI guide](../ui/AGENTS.md). Vite serves the common catalogs at
+  `/translations/<language>.json` in development and emits them in `dist/`.
 
 ## Verification
 
-From `clients/web/`, use `npm ci`, `npm run lint`, and `npm run build`.
-`npm run dev` starts Vite. There is no dedicated web test command.
+From the repository root, run `npm ci --workspace=clients/web --workspace=clients/ui`,
+`npm run lint`, and `npm run build:web`. `npm run dev:web` starts Vite.
+`npm run test:ui` runs the shared renderer tests.
 For join, microphone, auth, caption, or download changes, also check the affected
 flow manually and read [API guide](../../server/calc_translation/api/AGENTS.md).

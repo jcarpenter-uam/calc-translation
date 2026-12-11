@@ -7,7 +7,7 @@
     "dev": "electron-vite dev",
     "build": "electron-vite build",
     "preview": "electron-vite preview",
-    "publish": "npm run build && electron-builder -w --publish always"
+    "package:win": "npm run build && electron-builder -w --publish never"
   },
   "keywords": [],
   "author": "Jonah Carpenter",
@@ -24,6 +24,7 @@
     "react-router-dom": "^7.10.1"
   },
   "devDependencies": {
+    "@calc-translation/ui": "0.0.0",
     "@electron-toolkit/preload": "^3.0.2",
     "@electron-toolkit/utils": "^4.0.0",
     "@eslint/js": "^9.38.0",
@@ -50,7 +51,8 @@
     "productName": "CALC Translation",
     "win": {
       "target": "nsis",
-      "icon": "resources/icon.png"
+      "icon": "resources/icon.png",
+      "artifactName": "CALC-Translation-Setup-${version}.${ext}"
     },
     "nsis": {
       "oneClick": true,

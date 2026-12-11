@@ -14,6 +14,7 @@ export default defineConfig({
     plugins: [react(), tailwindcss()],
 
     resolve: {
+      dedupe: ["react", "react-dom", "react-i18next", "react-router-dom"],
       alias: {
         "@renderer": resolve("src/renderer/src"),
       },

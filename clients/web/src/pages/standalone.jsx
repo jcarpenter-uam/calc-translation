@@ -1,6 +1,6 @@
 import { useState } from "react";
-import TranslationModes from "../components/standalone/modes";
-import SupportedLangs from "../components/standalone/supported-langs";
+import TranslationModes from "@calc-translation/ui/components/standalone/modes";
+import SupportedLangs from "@calc-translation/ui/components/standalone/supported-langs";
 import { API_ROUTES } from "../constants/routes.js";
 import { JSON_HEADERS, apiFetch, getErrorMessage } from "../lib/api-client.js";
 import { useSessionNavigation } from "../hooks/use-session-navigation.js";
@@ -62,7 +62,7 @@ export default function StandalonePage() {
       >
         <SupportedLangs />
       </div>
-      <TranslationModes onSubmit={handleJoin} />
+      <TranslationModes onSubmit={handleJoin} tourIdSuffix="web" />
 
       {error && (
         <div className="text-red-500 text-center mt-4 font-semibold">

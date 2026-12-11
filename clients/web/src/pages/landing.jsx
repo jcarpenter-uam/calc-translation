@@ -5,7 +5,7 @@ import {
   ZoomForm,
   StandaloneForm,
 } from "../components/auth/integration-card.jsx";
-import { CalendarView } from "../components/calender/view.jsx";
+import { CalendarView } from "@calc-translation/ui/components/calender/view";
 
 import { BiLogoZoom, BiUser } from "react-icons/bi";
 import { API_ROUTES } from "../constants/routes.js";

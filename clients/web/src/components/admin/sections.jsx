@@ -1,8 +1,8 @@
-import UserManagement from "./user-management.jsx";
-import TenantManagement from "./tenant-management.jsx";
-import LogViewing from "./log-viewing.jsx";
-import ReviewsManagement from "./reviews.jsx";
-import BugReportsManagement from "./bug-reports.jsx";
+import UserManagement from "@calc-translation/ui/components/admin/user-management";
+import TenantManagement from "@calc-translation/ui/components/admin/tenant-management";
+import LogViewing from "@calc-translation/ui/components/admin/log-viewing";
+import ReviewsManagement from "@calc-translation/ui/components/admin/reviews";
+import BugReportsManagement from "@calc-translation/ui/components/admin/bug-reports";
 import { useAdmin } from "../../context/admin.jsx";
 
 export function UserManagementSection() {
@@ -26,7 +26,13 @@ export function TenantManagementSection() {
       onCreateTenant={tenants.createTenant}
       onUpdateTenant={tenants.updateTenant}
       onDeleteTenant={tenants.deleteTenant}
-      onRefresh={tenants.refetchTenants}
+      onDeleteAuth={async (tenantId, provider) => {
+        const response = await fetch(`/api/tenant/${encodeURIComponent(tenantId)}/auth/${provider}`, {
+          method: "DELETE",
+        });
+        if (response.ok) tenants.refetchTenants();
+        return { ok: response.ok, closeEditor: response.status !== 204 };
+      }}
     />
   );
 }

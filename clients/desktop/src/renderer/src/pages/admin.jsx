@@ -1,8 +1,8 @@
 import React from "react";
-import UserManagement from "../components/admin/user-management.jsx";
-import TenantManagement from "../components/admin/tenant-management.jsx";
-import LogViewing from "../components/admin/log-viewing.jsx";
-import ReviewsManagement from "../components/admin/reviews.jsx";
+import UserManagement from "@calc-translation/ui/components/admin/user-management";
+import TenantManagement from "@calc-translation/ui/components/admin/tenant-management";
+import LogViewing from "@calc-translation/ui/components/admin/log-viewing";
+import ReviewsManagement from "@calc-translation/ui/components/admin/reviews";
 import BugReportsManagement from "../components/admin/bug-reports.jsx";
 import { useAdminData } from "../hooks/use-admin-data.js";
 
@@ -84,6 +84,7 @@ export default function AdminPage() {
         />
         <hr className="border-zinc-200 dark:border-zinc-700" />
         <LogViewing
+          compact
           logs={logs}
           loading={logsLoading}
           error={logsError}

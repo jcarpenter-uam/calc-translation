@@ -10,7 +10,7 @@ import { useTranslation } from "react-i18next";
 import { useCalendar } from "../hooks/use-calendar.js";
 import { useCalendarAutoSync } from "../hooks/use-calendar-auto-sync.js";
 import { usePendingZoomLink } from "../hooks/use-pending-zoom-link.js";
-import { CalendarView } from "../components/calender/view.jsx";
+import { CalendarView } from "@calc-translation/ui/components/calender/view";
 
 const getCurrentWorkWeek = () => {
   const now = new Date();
@@ -191,6 +191,7 @@ export default function LandingPage() {
         {integration === "calendar" ? (
           <div id="landing-calendar-panel-desktop" className="h-full p-6 overflow-hidden">
             <CalendarView
+              scrollEvents={false}
               events={events}
               loading={calendarLoading}
               error={calendarError}

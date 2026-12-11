@@ -1,18 +1,19 @@
 import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
 
-import en from "./locales/translations/en.json";
-import es from "./locales/translations/es.json";
-import zh from "./locales/translations/zh.json";
-import id from "./locales/translations/id.json";
+import en from "@calc-translation/ui/translations/en";
+import es from "@calc-translation/ui/translations/es";
+import zh from "@calc-translation/ui/translations/zh";
+import id from "@calc-translation/ui/translations/id";
+import desktopOverrides from "./locales/desktop-overrides.json";
 
 i18n.use(initReactI18next).init({
-  resources: {
-    en: { translation: en },
-    es: { translation: es },
-    zh: { translation: zh },
-    id: { translation: id },
-  },
+  resources: Object.fromEntries(
+    Object.entries({ en, es, zh, id }).map(([language, translations]) => [
+      language,
+      { translation: { ...translations, ...desktopOverrides[language] } },
+    ]),
+  ),
 
   lng: "en",
   fallbackLng: "en",

@@ -1,5 +1,9 @@
 # CALC Translation Desktop
 
+The desktop client is developed in the CALC Translation repository alongside
+the web client. The existing release links below still serve Windows installers
+and updates.
+
 ## Latest Releases
 
 - **Stable:** [![Latest Stable Release](https://img.shields.io/github/v/release/jcarpenter-uam/calc-translation-desktop?color=blue&logo=github&style=flat-square)](https://github.com/jcarpenter-uam/calc-translation-desktop/releases/latest)

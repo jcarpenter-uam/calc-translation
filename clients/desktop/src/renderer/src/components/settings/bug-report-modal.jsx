@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { X } from "@phosphor-icons/react/dist/csr/X";
 import log from "electron-log/renderer";
-import Notification from "../misc/notification.jsx";
+import Notification from "@calc-translation/ui/components/misc/notification";
 
 const INITIAL_FORM = {
   title: "",

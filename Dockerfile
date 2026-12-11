@@ -1,15 +1,20 @@
 # Stage 1: Build the Vite frontend
 FROM node:24-slim AS builder
 
-WORKDIR /app/web
+WORKDIR /app
 
-COPY clients/web/package*.json ./
+COPY package.json package-lock.json ./
+COPY clients/web/package.json clients/web/
+COPY clients/desktop/package.json clients/desktop/
+COPY clients/ui/package.json clients/ui/
 
-RUN npm ci
+RUN npm ci --workspace=clients/web --workspace=clients/ui \
+    && test ! -e node_modules/electron
 
-COPY clients/web/ ./
+COPY clients/web/ clients/web/
+COPY clients/ui/ clients/ui/
 
-RUN npm run build
+RUN npm run build:web
 
 # Stage 2: Run the python app
 FROM python:3.13-slim
@@ -32,7 +37,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 RUN addgroup --system calc-translator && adduser --system --ingroup calc-translator --shell /bin/sh calc-translator
 
-COPY --from=builder /app/web/dist ./web/dist
+COPY --from=builder /app/clients/web/dist ./web/dist
 
 # Copy only the runtime source into the final image.
 COPY server/main.py ./

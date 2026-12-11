@@ -1,0 +1,14 @@
+.git
+**/.git
+**/node_modules
+**/dist
+**/out
+**/__pycache__
+**/.env
+**/.env.*
+server/env
+server/data
+server/venv
+server/logs
+server/output
+server/server.log*

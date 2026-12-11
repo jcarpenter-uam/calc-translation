@@ -31,10 +31,4 @@ export default defineConfig([
     files: ['src/context/{admin,display-mode,language,session,theme}.jsx'],
     rules: { 'react-refresh/only-export-components': 'off' },
   },
-  {
-    files: ['src/components/standalone/supported-langs.jsx'],
-    rules: {
-      'react-refresh/only-export-components': ['error', { allowExportNames: ['languages'] }],
-    },
-  },
 ])

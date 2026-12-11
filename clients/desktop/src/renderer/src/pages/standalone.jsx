@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import log from "electron-log/renderer";
-import TranslationModes from "../components/standalone/modes";
-import SupportedLangs from "../components/standalone/supported-langs";
+import TranslationModes from "@calc-translation/ui/components/standalone/modes";
+import SupportedLangs from "@calc-translation/ui/components/standalone/supported-langs";
 
 export default function StandalonePage() {
   const [error, setError] = useState(null);
@@ -54,8 +54,8 @@ export default function StandalonePage() {
 
   return (
     <>
-      <SupportedLangs />
-      <TranslationModes onSubmit={handleJoin} />
+      <SupportedLangs id="standalone-supported-langs-desktop" />
+      <TranslationModes onSubmit={handleJoin} tourIdSuffix="desktop" compact />
 
       {error && (
         <div className="text-red-500 text-center mt-4 font-semibold">

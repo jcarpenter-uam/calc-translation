@@ -30,16 +30,23 @@ jobs:
       - run: make PYTHON=python server-test-gates server-ttft-test
   web:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: clients/web
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
           cache: npm
-          cache-dependency-path: clients/web/package-lock.json
-      - run: npm ci
+      - run: npm ci --workspace=clients/web --workspace=clients/ui
       - run: npm run lint
-      - run: npm run build
+      - run: npm run test:ui
+      - run: npm run build:web
+  desktop:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci --workspace=clients/desktop --workspace=clients/ui
+      - run: npm run package:desktop

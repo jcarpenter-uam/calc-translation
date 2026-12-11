@@ -1,0 +1,16 @@
+{
+  "en": {
+    "waiting_title": "Waiting for session to start...",
+    "waiting_desc": "Please stay on this page. Transcription will start automatically when the host starts the meeting."
+  },
+  "es": {},
+  "id": {
+    "login_description": "Masukkan email kerja Anda untuk dialihkan ke halaman login perusahaan.",
+    "standalone_mode_description": "Mode mandiri menawarkan fungsi menerjemahkan rapat secara tatap muka",
+    "join_url_standalone_placeholder": "mis., https://translator.my-uam.com/session/..."
+  },
+  "zh": {
+    "or_divider": "或者",
+    "integration_standalone": "独立版"
+  }
+}

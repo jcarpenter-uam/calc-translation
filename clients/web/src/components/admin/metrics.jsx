@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { AdminCard, AdminSection } from "./ui.jsx";
+import { AdminCard, AdminSection } from "@calc-translation/ui/components/admin/ui";
 
 const formatUptime = (seconds) => {
   const h = Math.floor(seconds / 3600);

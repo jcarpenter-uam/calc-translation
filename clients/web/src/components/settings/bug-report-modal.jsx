@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { FiX } from "react-icons/fi";
-import Notification from "../misc/notification.jsx";
+import Notification from "@calc-translation/ui/components/misc/notification";
 import {
   buildClientDiagnosticsLog,
   clientLogger,

@@ -7,9 +7,10 @@ Applies on top of [web AGENTS.md](../../AGENTS.md).
   and the backend's session/user token contract.
 - `use-host-audio.js` owns microphone capture and the standalone ingest socket.
   Clean up audio resources, timers, and sockets on stop or unmount.
-- `use-transcript-stream.js` owns the viewer socket, reconnects, caption state,
-  backfill status, and download availability. Keep waiting, interrupted, and
-  ended states distinct and preserve routing when changing languages.
+- `use-transcript-stream.js` adapts the [shared viewer hook](../../../ui/AGENTS.md)
+  to browser logging. The shared hook owns the socket, reconnects, caption
+  state, backfill status, and download availability. Keep waiting, interrupted,
+  and ended states distinct and preserve routing when changing languages.
 - Use existing API helpers in `src/lib/api-client.js` for REST requests.
   Cancel stale requests, timers, and socket handlers when the active session or
   language changes; do not log session tokens.

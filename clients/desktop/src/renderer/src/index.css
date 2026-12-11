@@ -1,12 +1,7 @@
 @import "tailwindcss";
+@import "@calc-translation/ui/styles.css";
 @config "../../../tailwind.config.mjs";
-
-/* Makes any theme transitions less painful to look at */
-:root * {
-  transition-property: background-color, color, border-color, fill, stroke;
-  transition-duration: 200ms;
-  transition-timing-function: ease;
-}
+@source "../../../../ui/src";
 
 /* Makes titlebar draggable */
 @layer components {
@@ -38,16 +33,5 @@
   html::-webkit-scrollbar,
   body::-webkit-scrollbar {
     display: none;
-  }
-}
-
-@layer utilities {
-  .scrollbar-none::-webkit-scrollbar {
-    display: none;
-  }
-
-  .scrollbar-none {
-    -ms-overflow-style: none;
-    scrollbar-width: none;
   }
 }

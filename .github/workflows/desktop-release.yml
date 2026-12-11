@@ -1,0 +1,100 @@
+name: Desktop release
+
+on:
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: Update channel (must match the desktop package version)
+        type: choice
+        options: [stable, beta]
+        default: beta
+      publish:
+        description: Publish to the existing desktop update feed
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-release
+  cancel-in-progress: false
+
+jobs:
+  package:
+    runs-on: windows-latest
+    outputs:
+      version: ${{ steps.version.outputs.value }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - id: version
+        shell: pwsh
+        env:
+          CHANNEL: ${{ inputs.channel }}
+        run: |
+          $version = node -p "require('./clients/desktop/package.json').version"
+          $stable = $env:CHANNEL -eq 'stable' -and $version -match '^\d+\.\d+\.\d+$'
+          $beta = $env:CHANNEL -eq 'beta' -and $version -match '^\d+\.\d+\.\d+-beta(\.\d+)?$'
+          if (!$stable -and !$beta) {
+            throw "Version $version does not match the $env:CHANNEL channel."
+          }
+          "value=$version" >> $env:GITHUB_OUTPUT
+      - run: npm ci --workspace=clients/desktop --workspace=clients/ui
+      - run: npm run package:desktop
+      - name: Verify release files
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.version.outputs.value }}
+        run: |
+          $dist = 'clients/desktop/dist'
+          $installer = "CALC-Translation-Setup-${env:VERSION}.exe"
+          # The GitHub provider writes latest.yml for both stable and prereleases.
+          $metadata = "$dist/latest.yml"
+          if (!(Test-Path "$dist/$installer") -or !(Test-Path "$dist/$installer.blockmap") -or
+              !(Test-Path $metadata) -or
+              !(Select-String -Path $metadata -Pattern "url: $installer" -SimpleMatch -Quiet)) {
+            throw 'Expected an installer, blockmap, and channel metadata referencing the installer filename.'
+          }
+          $hash = (Get-FileHash "$dist/$installer" -Algorithm SHA512).Hash
+          $sha512 = [Convert]::ToBase64String([Convert]::FromHexString($hash))
+          if (!(Select-String -Path $metadata -Pattern "sha512: $sha512" -SimpleMatch -Quiet)) {
+            throw 'Installer digest does not match the update metadata.'
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-windows
+          if-no-files-found: error
+          path: |
+            clients/desktop/dist/*.exe
+            clients/desktop/dist/*.exe.blockmap
+            clients/desktop/dist/latest.yml
+
+  publish:
+    if: inputs.publish
+    needs: package
+    runs-on: ubuntu-latest
+    environment: desktop-release
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: desktop-windows
+          path: release
+      - name: Publish to the update feed
+        env:
+          GH_TOKEN: ${{ secrets.DESKTOP_RELEASE_TOKEN }}
+          VERSION: ${{ needs.package.outputs.version }}
+          CHANNEL: ${{ inputs.channel }}
+          FEED: jcarpenter-uam/calc-translation-desktop
+          SOURCE_URL: ${{ github.server_url }}/${{ github.repository }}/commit/${{ github.sha }}
+        run: |
+          test -n "$GH_TOKEN"
+          flags=()
+          if [[ "$CHANNEL" == beta ]]; then flags+=(--prerelease --latest=false); fi
+          tag="v$VERSION"
+          gh release create "$tag" --repo "$FEED" --draft "${flags[@]}" \
+            --title "CALC Translation $VERSION" --notes "Built from $SOURCE_URL" release/*
+          gh release edit "$tag" --repo "$FEED" --draft=false "${flags[@]}"

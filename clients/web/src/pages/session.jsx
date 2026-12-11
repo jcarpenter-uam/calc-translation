@@ -1,9 +1,9 @@
 import React, { useEffect, useMemo, useState, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
-import Unauthorized from "../components/auth/unauthorized.jsx";
-import Notification from "../components/misc/notification.jsx";
-import BackfillLoading from "../components/session/backfill-loading.jsx";
-import WaitingRoom from "../components/session/waiting.jsx";
+import Unauthorized from "@calc-translation/ui/components/auth/unauthorized";
+import Notification from "@calc-translation/ui/components/misc/notification";
+import BackfillLoading from "@calc-translation/ui/components/session/backfill-loading";
+import WaitingRoom from "@calc-translation/ui/components/session/waiting";
 import HostAudioSender from "../components/session/host-audio-sender.jsx";
 import TranscriptList from "../components/session/transcript-list.jsx";
 import MeetingEndedCard from "../components/session/meeting-ended.jsx";

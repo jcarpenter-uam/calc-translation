@@ -1,3 +1,5 @@
+"""Viewer session lifecycle and waiting-room resolution."""
+
 import logging
 
 from core.db import AsyncSessionLocal
@@ -26,6 +28,7 @@ async def handle_viewer_session(
     resolved_session_id = session_id
     shared_two_way_mode = False
     session_token = session_id_var.set(session_id)
+    registered = False
 
     try:
         with log_step("WEBSOCKET"):
@@ -105,6 +108,7 @@ async def handle_viewer_session(
                     )
                     session_id_var.set(resolved_session_id)
 
+            registered = True
             await viewer_manager.connect(
                 websocket, resolved_session_id, language_code, user_id
             )
@@ -125,13 +129,16 @@ async def handle_viewer_session(
                 f"Viewer connected to session '{resolved_session_id}' (Status: {status_msg}) with language '{language_code}'."
             )
 
-            await websocket.send_json(
-                {
-                    "type": "status",
-                    "status": status_msg,
-                    "shared_two_way_mode": shared_two_way_mode,
-                }
-            )
+            payload = {
+                "type": "status",
+                "status": status_msg,
+                "shared_two_way_mode": shared_two_way_mode,
+            }
+            send_status = getattr(viewer_manager, "send_viewer_status", None)
+            if send_status:
+                await send_status(websocket, payload)
+            else:
+                await websocket.send_json(payload)
 
             while True:
                 await websocket.receive_text()
@@ -139,7 +146,6 @@ async def handle_viewer_session(
     except WebSocketDisconnect:
         with log_step("WEBSOCKET"):
             logger.debug(f"Viewer disconnected from session '{resolved_session_id}'.")
-        await viewer_manager.disconnect(websocket, resolved_session_id)
 
     except Exception as e:
         with log_step("WEBSOCKET"):
@@ -149,4 +155,8 @@ async def handle_viewer_session(
             )
 
     finally:
-        session_id_var.reset(session_token)
+        try:
+            if registered:
+                await viewer_manager.disconnect(websocket, resolved_session_id)
+        finally:
+            session_id_var.reset(session_token)

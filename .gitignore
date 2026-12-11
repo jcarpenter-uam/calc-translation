@@ -8,16 +8,13 @@ server/logs/*
 server/output/*
 !server/output/README.md
 server/server.log
+.zoom-rtms-metrics
 
 # clients
 node_modules/
 dist/
 out/
 
-# zoom-rtms
-integrations/zoom-rtms/logs/*
-!integrations/zoom-rtms/logs/README.md
-logs/node*
-
 # Secrets
 .env
+/server/env

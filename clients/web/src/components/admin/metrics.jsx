@@ -291,7 +291,7 @@ export default function MetricsViewing({
     if (typeof data === "string") {
       try {
         return JSON.parse(data);
-      } catch (e) {
+      } catch {
         return null;
       }
     }

@@ -2,6 +2,8 @@ import sys
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from core.rtms_metrics import DEFAULT_RTMS_METRICS_FILE
+
 
 class Settings(BaseSettings):
     """
@@ -11,7 +13,7 @@ class Settings(BaseSettings):
     """
 
     model_config = SettingsConfigDict(
-        env_file=".env", env_file_encoding="utf-8", extra="ignore"
+        env_file=("env", ".env"), env_file_encoding="utf-8", extra="ignore"
     )
 
     APP_BASE_URL: str = "http://localhost:8000"
@@ -32,9 +34,10 @@ class Settings(BaseSettings):
     ENCRYPTION_KEY: str
     JWT_SECRET_KEY: str
 
-    ZM_PUBLIC_KEY: str
-    ZM_RTMS_CLIENT: str
-    ZM_RTMS_SECRET: str
+    ZM_PUBLIC_KEY: str = ""
+    ZM_RTMS_CLIENT: str = ""
+    ZM_RTMS_SECRET: str = ""
+    ZM_RTMS_METRICS_FILE: str = DEFAULT_RTMS_METRICS_FILE
 
     MAILER_TENANT_ID: str
     MAILER_CLIENT_ID: str

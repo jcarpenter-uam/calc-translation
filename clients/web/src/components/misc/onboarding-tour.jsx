@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { TourGuideClient } from "@sjmc11/tourguidejs";
 import "@sjmc11/tourguidejs/dist/css/tour.min.css";
@@ -252,7 +252,7 @@ export default function OnboardingTour() {
   const clientRef = useRef(null);
   const hasAttemptedStartRef = useRef(false);
 
-  const updateOnboardingTourCompletion = async (completed) => {
+  const updateOnboardingTourCompletion = useCallback(async (completed) => {
     try {
       const updatedUser = await requestJson(
         "/api/users/me/onboarding-tour",
@@ -267,7 +267,7 @@ export default function OnboardingTour() {
     } catch (error) {
       console.error("Failed to persist onboarding tour state", error);
     }
-  };
+  }, [setUser]);
 
   useEffect(() => {
     if (!clientRef.current) {
@@ -289,7 +289,7 @@ export default function OnboardingTour() {
         await clientRef.current?.updatePositions();
       });
     }
-  }, []);
+  }, [updateOnboardingTourCompletion]);
 
   useEffect(() => {
     if (isLoading || !user || pathname !== "/") {
@@ -390,7 +390,7 @@ export default function OnboardingTour() {
     return () => {
       window.removeEventListener("restart-onboarding-tour", handleRestartTour);
     };
-  }, [i18n, navigate, t, uiLanguage]);
+  }, [i18n, navigate, t, uiLanguage, updateOnboardingTourCompletion]);
 
   return null;
 }

@@ -2,7 +2,7 @@ from datetime import datetime, timedelta
 
 import pytest
 
-from services import vtt
+from services.post_meeting import vtt
 from tests.helpers import FakeResult, fake_session_local
 
 

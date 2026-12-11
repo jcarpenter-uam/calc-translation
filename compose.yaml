@@ -1,0 +1,41 @@
+services:
+  translation-server:
+    image: ${CALC_IMAGE:-ghcr.io/jcarpenter-uam/calc-translation/translation-server:latest}
+    restart: unless-stopped
+    env_file:
+      - ${CALC_ENV_FILE:-./server/env}
+    ports:
+      - "${CALC_HTTP_BIND:-127.0.0.1}:8000:8000"
+      - "${CALC_RTMS_BIND:-127.0.0.1}:8080:8080"
+    volumes:
+      - translation-logs:/app/logs
+      - translation-vtts:/app/output
+    stop_grace_period: 25s
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=3).close()"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+
+  postgres:
+    image: postgres:17
+    profiles: [local-infra]
+    environment:
+      POSTGRES_USER: calc
+      POSTGRES_DB: calc_translation
+      POSTGRES_PASSWORD: ${CALC_POSTGRES_PASSWORD:-local-development-only}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7
+    profiles: [local-infra]
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis-data:/data
+
+volumes:
+  translation-logs:
+  translation-vtts:
+  postgres-data:
+  redis-data:

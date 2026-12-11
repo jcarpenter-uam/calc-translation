@@ -6,7 +6,7 @@ from core.config import settings
 from core.logging_setup import log_step, message_id_var, session_id_var, speaker_var
 from redis import asyncio as aioredis
 
-from .vtt import create_vtt_file
+from ..post_meeting.vtt import create_vtt_file
 
 logger = logging.getLogger(__name__)
 
@@ -263,6 +263,12 @@ class TranscriptCache:
                 logger.info("Cleared all Redis language caches for session")
         finally:
             session_id_var.reset(session_token)
+
+    async def discard_history(self, session_id: str):
+        langs_key = self._session_languages_key(session_id)
+        for language_code in await self._redis.smembers(langs_key):
+            await self.clear_language_cache(session_id, language_code)
+        await self._redis.delete(langs_key)
 
     async def get_usage_stats(self, top_n: int = 10) -> Dict[str, Any]:
         """

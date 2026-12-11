@@ -6,7 +6,7 @@ import pytest
 from websockets.exceptions import ConnectionClosedError, ConnectionClosedOK
 from websockets.frames import Close
 
-from services import soniox
+from services.live import soniox
 
 
 class FakeWS:
@@ -125,8 +125,6 @@ async def test_receive_loop_finished_flag_emits_final(callbacks):
     ("error_code", "error_message"),
     [
         (503, "Cannot continue request"),
-        (401, "bad key"),
-        (400, "audio too long"),
     ],
 )
 async def test_receive_loop_error_code_reconnectable(
@@ -145,6 +143,15 @@ async def test_receive_loop_error_code_reconnectable(
     svc._is_connected = True
     await svc._receive_loop()
     assert isinstance(calls["errors"][-1], soniox.SonioxConnectionError)
+
+
+@pytest.mark.asyncio
+async def test_receive_loop_does_not_retry_invalid_credentials(callbacks):
+    calls, *_ = callbacks
+    svc = make_service(callbacks)
+    svc.ws = FakeWS(messages=[json.dumps({"error_code": 401, "error_type": "unauthenticated"})])
+    await svc._receive_loop()
+    assert isinstance(calls["errors"][-1], soniox.SonioxFatalError)
 
 
 @pytest.mark.asyncio
@@ -245,7 +252,8 @@ async def test_connect_send_chunk_send_json_finalize(monkeypatch, callbacks):
     svc = make_service(callbacks, target_language="es")
     fake_ws = FakeWS()
 
-    async def fake_connect(url, ping_interval=20, ping_timeout=10):
+    async def fake_connect(url, *, additional_headers, ping_interval, ping_timeout):
+        assert additional_headers == {"Authorization": f"Bearer {svc.api_key}"}
         return fake_ws
 
     monkeypatch.setattr(soniox.websockets, "connect", fake_connect)
@@ -263,6 +271,8 @@ async def test_connect_send_chunk_send_json_finalize(monkeypatch, callbacks):
     await svc.connect()
     assert svc._is_connected is True
     assert fake_ws.sent and isinstance(json.loads(fake_ws.sent[0]), dict)
+    assert "api_key" not in json.loads(fake_ws.sent[0])
+    assert json.loads(fake_ws.sent[0])["model"] == "stt-rt-v6"
 
     await svc.send_chunk(b"abc")
     await svc.send_json({"type": "keepalive"})

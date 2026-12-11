@@ -18,7 +18,7 @@ from fastapi import FastAPI
 from fastapi import HTTPException
 
 from api import transcribe
-from services import receiver
+from services.live import receiver
 
 
 class FakeWebSocket:

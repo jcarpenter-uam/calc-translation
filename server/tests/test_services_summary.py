@@ -4,7 +4,7 @@ from types import SimpleNamespace
 import pytest
 from fastapi import HTTPException
 
-from services import summary
+from services.post_meeting import summary
 from tests.helpers import FakeResult, fake_session_local
 
 

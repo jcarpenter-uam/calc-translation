@@ -1,3 +1,6 @@
+"""WebVTT timestamp alignment and transcript export."""
+
+import asyncio
 import logging
 import os
 import urllib.parse
@@ -7,6 +10,7 @@ from typing import Any, Dict, List
 from core.db import AsyncSessionLocal
 from core.logging_setup import log_step, message_id_var, session_id_var
 from models.transcripts import Transcript
+from .artifacts import write_text_atomically
 from sqlalchemy.dialects.postgresql import insert
 
 logger = logging.getLogger(__name__)
@@ -214,8 +218,6 @@ async def create_vtt_file(
 
             safe_session_id = urllib.parse.quote(session_id, safe="")
             output_dir = os.path.join("output", integration, safe_session_id)
-            os.makedirs(output_dir, exist_ok=True)
-
             filename = f"transcript_{language_code}.vtt"
             vtt_filepath = os.path.join(output_dir, filename)
 
@@ -248,8 +250,7 @@ async def create_vtt_file(
 
                 formatted_lines.append("")
 
-            with open(vtt_filepath, "w", encoding="utf-8") as f:
-                f.write("\n".join(formatted_lines))
+            await asyncio.to_thread(write_text_atomically, vtt_filepath, "\n".join(formatted_lines))
 
             logger.info(
                 f"Transcript VTT saved to {vtt_filepath}. {len(history)} entries."

@@ -3,7 +3,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from services import backfill
+from services.live import backfill
 
 
 class FakeCompletions:

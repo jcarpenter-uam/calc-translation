@@ -3,8 +3,8 @@ import logging
 from core.authentication import get_current_user_payload, validate_client_token
 from core.logging_setup import log_step
 from fastapi import APIRouter, Depends, Path, Query, WebSocket, status
-from services.connection_manager import ConnectionManager
-from services.viewer import handle_viewer_session
+from services.live.connection_manager import ConnectionManager
+from services.live.viewer import handle_viewer_session
 
 logger = logging.getLogger(__name__)
 

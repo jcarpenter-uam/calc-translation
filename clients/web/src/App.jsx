@@ -1,9 +1,9 @@
+import { lazy, Suspense } from "react";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import ProtectedRoute from "./components/auth/protected-route";
 import Layout from "./components/general/layout";
 import Login from "./pages/login";
 import LandingPage from "./pages/landing";
-import SessionPage from "./pages/session";
 import Support from "./pages/support";
 import Privacy from "./pages/privacy";
 import Terms from "./pages/terms";
@@ -11,9 +11,11 @@ import ReviewPage from "./pages/review";
 import ScrollToTop from "./components/misc/scroll-to-top";
 import OnboardingTour from "./components/misc/onboarding-tour";
 import RouteLogger from "./components/misc/route-logger.jsx";
-import AdminPage from "./pages/admin";
 import NotFound from "./pages/not-found";
-import StandalonePage from "./pages/standalone";
+
+const AdminPage = lazy(() => import("./pages/admin"));
+const SessionPage = lazy(() => import("./pages/session"));
+const StandalonePage = lazy(() => import("./pages/standalone"));
 
 export default function App() {
   return (
@@ -22,30 +24,32 @@ export default function App() {
         <ScrollToTop />
         <RouteLogger />
         <OnboardingTour />
-        <Routes>
-          <Route element={<Layout />}>
-            <Route path="/login" element={<Login />} />
-            <Route path="/support" element={<Support />} />
-            <Route path="/privacy" element={<Privacy />} />
-            <Route path="/terms" element={<Terms />} />
-            <Route path="/review" element={<ReviewPage />} />
+        <Suspense fallback={null}>
+          <Routes>
+            <Route element={<Layout />}>
+              <Route path="/login" element={<Login />} />
+              <Route path="/support" element={<Support />} />
+              <Route path="/privacy" element={<Privacy />} />
+              <Route path="/terms" element={<Terms />} />
+              <Route path="/review" element={<ReviewPage />} />
 
-            <Route element={<ProtectedRoute />}>
-              <Route path="/" element={<LandingPage />} />
-              <Route path="/standalone/host" element={<StandalonePage />} />
-              <Route
-                path="/sessions/:integration/*"
-                element={<SessionPage />}
-              />
+              <Route element={<ProtectedRoute />}>
+                <Route path="/" element={<LandingPage />} />
+                <Route path="/standalone/host" element={<StandalonePage />} />
+                <Route
+                  path="/sessions/:integration/*"
+                  element={<SessionPage />}
+                />
+              </Route>
+
+              <Route element={<ProtectedRoute adminOnly={true} />}>
+                <Route path="/admin" element={<AdminPage />} />
+              </Route>
+
+              <Route path="*" element={<NotFound />} />
             </Route>
-
-            <Route element={<ProtectedRoute adminOnly={true} />}>
-              <Route path="/admin" element={<AdminPage />} />
-            </Route>
-
-            <Route path="*" element={<NotFound />} />
-          </Route>
-        </Routes>
+          </Routes>
+        </Suspense>
       </BrowserRouter>
     </div>
   );

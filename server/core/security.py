@@ -36,13 +36,15 @@ def validate_server_token(
     token: str = Depends(get_auth_token_from_header),
 ) -> dict:
     """
-    Validates a server-to-server token from the Express service.
+    Validates a server-to-server token from the Zoom RTMS bridge.
     Uses RS256 with the public key.
     """
     try:
+        if not settings.ZM_PUBLIC_KEY:
+            raise jwt.InvalidTokenError("Zoom ingest is not configured")
         payload = jwt.decode(
             token,
-            settings.ZM_PUBLIC_KEY,
+            settings.ZM_PUBLIC_KEY.replace("\\n", "\n"),
             algorithms=["RS256"],
             issuer="zoom-rtms-service",  # NOTE: This will need to change per integration added
             audience="python-backend",

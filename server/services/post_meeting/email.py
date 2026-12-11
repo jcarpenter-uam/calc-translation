@@ -1,3 +1,5 @@
+"""Deliver session transcripts and summaries through Microsoft Graph."""
+
 import asyncio
 import base64
 import logging
@@ -148,7 +150,7 @@ class EmailService:
 
         with log_step(LOG_STEP):
             try:
-                token = self._get_access_token()
+                token = await asyncio.to_thread(self._get_access_token)
             except Exception as e:
                 logger.error(f"Failed to acquire Graph access token for batch send: {e}")
                 return

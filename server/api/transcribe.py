@@ -3,20 +3,37 @@ import logging
 from core.authentication import get_current_user_payload
 from core.logging_setup import log_step
 from core.security import validate_server_token
-from fastapi import APIRouter, HTTPException, Path, WebSocket, status
+from fastapi import APIRouter, Header, HTTPException, Path, Response, WebSocket, WebSocketException, status
 from integrations.zoom import get_meeting_data
-from services.receiver import handle_receiver_session
+from services.live.receiver import handle_receiver_session, is_zoom_session_revoked, revoke_zoom_session
 
 logger = logging.getLogger(__name__)
 
 
+def create_zoom_control_router(viewer_manager):
+    router = APIRouter()
+
+    @router.post("/api/internal/zoom-rtms/revoke/{session_id:path}", include_in_schema=False)
+    async def revoke(session_id: str, authorization: str = Header("")):
+        token = authorization.removeprefix("Bearer ")
+        if token == authorization:
+            raise HTTPException(status_code=401, detail="Missing bearer token")
+        try:
+            claims = validate_server_token(token)
+        except WebSocketException as exc:
+            raise HTTPException(status_code=401, detail="Invalid bridge token") from exc
+        if claims.get("action") != "revoke" or claims.get("resource") != session_id:
+            raise HTTPException(status_code=403, detail="Token is not valid for this action")
+        if session_id in {"", ".", ".."}:
+            raise HTTPException(status_code=400, detail="Invalid session")
+        await revoke_zoom_session(session_id, viewer_manager)
+        return Response(status_code=204)
+    return router
+
+
 def create_transcribe_router(viewer_manager):
-    """
-    Creates the WebSocket router for the transcription/translation endpoint.
-    """
-    router = APIRouter(
-        prefix="/ws/transcribe",
-    )
+    """Creates the WebSocket router for the transcription/translation endpoint."""
+    router = APIRouter(prefix="/ws/transcribe")
     LOG_STEP = "WS-TRANSCRIBE"
 
     @router.websocket("/{integration}/{session_id:path}")
@@ -57,6 +74,10 @@ def create_transcribe_router(viewer_manager):
 
                     try:
                         payload = validate_server_token(token)
+                        if payload.get("action", "ingest") != "ingest" or (
+                            "resource" in payload and payload["resource"] != session_id
+                        ):
+                            raise ValueError("Token is not valid for this session")
                     except Exception as e:
                         logger.warning(f"Zoom WS Auth failed: {e}")
                         await websocket.close(
@@ -67,6 +88,10 @@ def create_transcribe_router(viewer_manager):
 
                     zoom_host_id = payload.get("zoom_host_id")
                     user_id = payload.get("sub")
+
+                    if "resource" in payload and await is_zoom_session_revoked(session_id):
+                        await websocket.close(code=1008, reason="Zoom stream revoked.")
+                        return
 
                     if zoom_host_id:
                         logger.info(

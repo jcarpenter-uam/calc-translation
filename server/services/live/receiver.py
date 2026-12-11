@@ -5,6 +5,7 @@ import logging
 import uuid
 from datetime import datetime
 from typing import Dict, Optional, List
+from weakref import WeakValueDictionary
 
 from core.config import settings
 from core.db import AsyncSessionLocal
@@ -23,7 +24,10 @@ from redis import asyncio as aioredis
 from sqlalchemy import select, update
 
 from .backfill import BackfillService
-from .email import EmailService
+from ..post_meeting.email import EmailService
+from ..post_meeting.revocation import delete_assets, revoked_key
+from ..post_meeting.summary import SummaryService
+from ..post_meeting.vtt import TimestampService
 from .soniox import (
     SonioxConnectionError,
     SonioxError,
@@ -31,20 +35,59 @@ from .soniox import (
     SonioxResult,
     SonioxService,
 )
-from .summary import SummaryService
-from .vtt import TimestampService
 
 logger = logging.getLogger(__name__)
 
 ACTIVE_SESSIONS: Dict[str, "MeetingSession"] = {}
-SESSION_LOCK = asyncio.Lock()
+SESSION_LOCKS: WeakValueDictionary[str, asyncio.Lock] = WeakValueDictionary()
+ACTIVE_RECEIVERS: dict[str, WebSocket] = {}
+POST_PROCESSING: dict[str, asyncio.Task] = {}
 RECEIVER_REDIS = aioredis.from_url(
     settings.REDIS_URL, encoding="utf-8", decode_responses=True
 )
 
 
+def session_lock(session_id: str) -> asyncio.Lock:
+    lock = SESSION_LOCKS.get(session_id)
+    if lock is None:
+        lock = SESSION_LOCKS[session_id] = asyncio.Lock()
+    return lock
+
+
 async def close_receiver_resources():
+    if POST_PROCESSING:
+        tasks = list(POST_PROCESSING.values())
+        _, pending = await asyncio.wait(tasks, timeout=10)
+        for task in pending:
+            task.cancel()
+        await asyncio.gather(*pending, return_exceptions=True)
     await RECEIVER_REDIS.aclose()
+
+
+async def revoke_zoom_session(session_id: str, viewer_manager):
+    await RECEIVER_REDIS.set(revoked_key(settings.REDIS_KEY_PREFIX, session_id), "1")
+    async with session_lock(session_id):
+        task = POST_PROCESSING.get(session_id)
+        if task:
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
+        live = ACTIVE_SESSIONS.pop(session_id, None)
+        if live:
+            live.cancel_cleanup()
+            sender = ACTIVE_RECEIVERS.pop(session_id, None)
+            try:
+                if sender:
+                    await sender.close(code=1008, reason="Zoom stream revoked.")
+            except RuntimeError:
+                logger.debug("Revoked stream %s was already disconnected", session_id)
+            await live.close_session(revoked=True)
+        else:
+            await viewer_manager.cache.discard_history(session_id)
+        await delete_assets(session_id)
+
+
+async def is_zoom_session_revoked(session_id: str) -> bool:
+    return bool(await RECEIVER_REDIS.exists(revoked_key(settings.REDIS_KEY_PREFIX, session_id)))
 
 
 class ReceiverLease:
@@ -92,8 +135,7 @@ class ReceiverLease:
         deadline = asyncio.get_running_loop().time() + wait_timeout_seconds
         while asyncio.get_running_loop().time() < deadline:
             current = await RECEIVER_REDIS.get(self.key)
-            if current == self.owner_value:
-                await RECEIVER_REDIS.expire(self.key, self.ttl_seconds)
+            if current == self.owner_value and await self._compare_and_expire():
                 return True
 
             acquired = await RECEIVER_REDIS.set(
@@ -198,7 +240,7 @@ class StreamHandler:
                     f"Restartable Connection Error ({self.language_code}): {error}. Initiating reconnect..."
                 )
 
-            if not self.is_reconnecting:
+            if not self.is_reconnecting and not self.reconnect_task:
                 self.reconnect_task = asyncio.create_task(self.reconnect_service())
 
     async def reconnect_service(self):
@@ -358,13 +400,18 @@ class StreamHandler:
             await self.service.send_json({"type": "keepalive"})
 
     async def close(self):
+        if self.reconnect_task:
+            self.reconnect_task.cancel()
+            await asyncio.gather(self.reconnect_task, return_exceptions=True)
         if self.service:
             await self.service.finalize_stream()
             if self.service.receive_task:
                 try:
-                    await asyncio.wait_for(self.service.receive_task, timeout=2.0)
-                except (asyncio.TimeoutError, Exception):
-                    pass
+                    await asyncio.wait_for(self.service.receive_task, timeout=10)
+                except TimeoutError:
+                    logger.warning("Timed out draining Soniox stream %s", self.language_code)
+                except Exception:
+                    logger.exception("Failed to drain Soniox stream %s", self.language_code)
 
 
 class MeetingSession:
@@ -625,7 +672,7 @@ class MeetingSession:
             handler.update_speaker(speaker)
             await handler.send_audio(audio_chunk)
 
-    async def close_session(self):
+    async def close_session(self, *, revoked=False):
         """Performs final cleanup and database updates."""
         if self.is_closed:
             return
@@ -650,12 +697,16 @@ class MeetingSession:
                 await asyncio.gather(*close_tasks)
             self.active_handlers.clear()
 
-        for task in self.active_backfill_tasks:
+        backfills = list(self.active_backfill_tasks)
+        for task in backfills:
             task.cancel()
+        if backfills:
+            await asyncio.gather(*backfills, return_exceptions=True)
 
-        await self.viewer_manager.cache.save_history_and_clear(
-            self.session_id, self.integration
-        )
+        if revoked:
+            await self.viewer_manager.cache.discard_history(self.session_id)
+        else:
+            await self.viewer_manager.cache.save_history_and_clear(self.session_id, self.integration)
 
         end_payload = {"type": "session_end", "message": "Session concluded."}
         await self.viewer_manager.broadcast_to_session(self.session_id, end_payload)
@@ -674,7 +725,15 @@ class MeetingSession:
                     exc_info=True,
                 )
 
-        asyncio.create_task(run_post_processing())
+        if not revoked:
+            task = asyncio.create_task(run_post_processing())
+            POST_PROCESSING[self.session_id] = task
+
+            def forget(done):
+                if POST_PROCESSING.get(self.session_id) is done:
+                    POST_PROCESSING.pop(self.session_id, None)
+
+            task.add_done_callback(forget)
 
         await self.viewer_manager.deregister_transcription_session(self.session_id)
         await self.lease.stop(release=True)
@@ -763,11 +822,10 @@ class MeetingSession:
                     f"Session {self.session_id} timed out waiting for reconnect. Destroying."
                 )
 
-                async with SESSION_LOCK:
-                    if self.session_id in ACTIVE_SESSIONS:
+                async with session_lock(self.session_id):
+                    if ACTIVE_SESSIONS.get(self.session_id) is self:
                         del ACTIVE_SESSIONS[self.session_id]
-
-                await self.close_session()
+                    await self.close_session()
 
             except asyncio.CancelledError:
                 logger.info(f"Session {self.session_id} reconnected. Cleanup aborted.")
@@ -793,11 +851,15 @@ async def handle_receiver_session(
     loop = asyncio.get_running_loop()
     graceful_exit = False
     meeting_session = None
+    attached = False
     instance_id = getattr(viewer_manager, "_instance_id", "unknown-instance")
     lease = ReceiverLease(session_id=session_id, owner_instance=instance_id)
 
     try:
-        async with SESSION_LOCK:
+        async with session_lock(session_id):
+            if session_id in ACTIVE_RECEIVERS:
+                await websocket.close(code=1013, reason="Session already has an audio sender.")
+                return
             if session_id in ACTIVE_SESSIONS:
                 meeting_session = ACTIVE_SESSIONS[session_id]
                 acquired = await meeting_session.lease.acquire(wait_timeout_seconds=1)
@@ -837,12 +899,25 @@ async def handle_receiver_session(
                     backfill_service=backfill_service,
                     summary_service=summary_service,
                 )
-                await meeting_session.initialize()
+                try:
+                    await meeting_session.initialize()
+                except Exception:
+                    await lease.stop()
+                    raise
                 ACTIVE_SESSIONS[session_id] = meeting_session
+            ACTIVE_RECEIVERS[session_id] = websocket
+            attached = True
 
         while True:
             raw_message = await websocket.receive_text()
-            message = json.loads(raw_message)
+            try:
+                message = json.loads(raw_message)
+            except ValueError:
+                await websocket.close(code=1007, reason="Expected JSON audio or control message.")
+                break
+            if not isinstance(message, dict):
+                await websocket.close(code=1007, reason="Expected a JSON object.")
+                break
 
             if "type" in message:
                 msg_type = message["type"]
@@ -882,6 +957,11 @@ async def handle_receiver_session(
             audio_b64 = message.get("audio")
             if not audio_b64:
                 continue
+            try:
+                audio_chunk = base64.b64decode(audio_b64, validate=True)
+            except (ValueError, TypeError):
+                await websocket.close(code=1007, reason="Invalid base64 audio.")
+                break
 
             if not meeting_session.db_start_written:
                 try:
@@ -902,8 +982,6 @@ async def handle_receiver_session(
 
             current_speaker = message.get("userName", "Unknown")
             speaker_var.set(current_speaker)
-            audio_chunk = base64.b64decode(audio_b64)
-
             await meeting_session.dispatch_audio(current_speaker, audio_chunk)
 
     except WebSocketDisconnect:
@@ -917,12 +995,12 @@ async def handle_receiver_session(
         speaker_var.set(None)
         session_id_var.reset(session_token)
 
-        if graceful_exit:
-            async with SESSION_LOCK:
-                if session_id in ACTIVE_SESSIONS:
-                    del ACTIVE_SESSIONS[session_id]
-            if meeting_session:
-                await meeting_session.close_session()
-        else:
-            if meeting_session:
-                meeting_session.schedule_cleanup(delay_seconds=45)
+        if attached:
+            async with session_lock(session_id):
+                if ACTIVE_RECEIVERS.get(session_id) is websocket:
+                    ACTIVE_RECEIVERS.pop(session_id, None)
+                    if graceful_exit:
+                        ACTIVE_SESSIONS.pop(session_id, None)
+                        await meeting_session.close_session()
+                    else:
+                        meeting_session.schedule_cleanup(delay_seconds=45)

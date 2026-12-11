@@ -5,7 +5,7 @@ WORKDIR /app/web
 
 COPY clients/web/package*.json ./
 
-RUN npm install
+RUN npm ci
 
 COPY clients/web/ ./
 
@@ -22,16 +22,17 @@ ENV PYTHONUNBUFFERED=1 \
   PIP_DEFAULT_TIMEOUT=100
 
 WORKDIR /app
+RUN apt-get update && apt-get install -y --no-install-recommends tini ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
 
 COPY server/requirements.txt ./
-RUN pip install -r requirements.txt
+RUN pip install --no-cache-dir -r requirements.txt
 
 RUN addgroup --system calc-translator && adduser --system --ingroup calc-translator --shell /bin/sh calc-translator
 
 COPY --from=builder /app/web/dist ./web/dist
 
-# Explicialy copy files into container
-# Removes need for .dockerignore
+# Copy only the runtime source and process supervisor into the final image.
 COPY server/main.py ./
 COPY server/core ./core/
 COPY server/api ./api/
@@ -45,6 +46,7 @@ RUN chown -R calc-translator:calc-translator /app
 
 USER calc-translator
 
-EXPOSE 8000
+EXPOSE 8000 8080
 
-CMD [ "uvicorn", "main:app", "--host", "0.0.0.0" ]
+ENTRYPOINT ["/usr/bin/tini", "--"]
+CMD ["python", "-m", "core.process_supervisor"]

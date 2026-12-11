@@ -26,4 +26,15 @@ export default defineConfig([
       'no-unused-vars': ['error', { varsIgnorePattern: '^[A-Z_]' }],
     },
   },
+  {
+    // Context modules intentionally expose both a provider and its consumer hook.
+    files: ['src/context/{admin,display-mode,language,session,theme}.jsx'],
+    rules: { 'react-refresh/only-export-components': 'off' },
+  },
+  {
+    files: ['src/components/standalone/supported-langs.jsx'],
+    rules: {
+      'react-refresh/only-export-components': ['error', { allowExportNames: ['languages'] }],
+    },
+  },
 ])

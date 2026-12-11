@@ -6,8 +6,8 @@ from types import SimpleNamespace
 import pytest
 from fastapi import WebSocketDisconnect
 
-from services import receiver
-from services.soniox import SonioxResult, SonioxConnectionError, SonioxFatalError
+from services.live import receiver
+from services.live.soniox import SonioxResult, SonioxConnectionError, SonioxFatalError
 
 
 class FakeRedisLease:

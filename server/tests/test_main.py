@@ -1,4 +1,5 @@
 import pytest
+from fastapi import HTTPException
 from fastapi.responses import FileResponse
 
 import main
@@ -55,7 +56,7 @@ async def test_startup_and_shutdown_events(monkeypatch):
     assert calls[:4] == ["http.init", "db.init", "cache.ping", "viewer.start"]
 
     await main.shutdown_event()
-    assert calls[-4:] == ["viewer.close", "cache.close", "receiver.close", "http.close"]
+    assert calls[-4:] == ["receiver.close", "viewer.close", "cache.close", "http.close"]
 
 
 @pytest.mark.asyncio
@@ -63,6 +64,13 @@ async def test_serve_spa_returns_index_file():
     resp = await main.serve_spa(request=None, full_path="deep/path")
     assert isinstance(resp, FileResponse)
     assert resp.path == "web/dist/index.html"
+
+
+@pytest.mark.asyncio
+async def test_unknown_api_path_does_not_return_the_spa():
+    with pytest.raises(HTTPException) as exc_info:
+        await main.serve_spa(request=None, full_path="api/unknown")
+    assert exc_info.value.status_code == 404
 
 
 def test_main_app_routes_include_expected_paths():

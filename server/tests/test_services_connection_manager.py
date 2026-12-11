@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from services.connection_manager import ConnectionManager
+from services.live.connection_manager import ConnectionManager
 
 
 class FakeRedis:
@@ -75,7 +75,7 @@ class FakeTask:
 
 def build_manager(monkeypatch):
     fake_redis = FakeRedis()
-    monkeypatch.setattr("services.connection_manager.aioredis.from_url", lambda *a, **k: fake_redis)
+    monkeypatch.setattr("services.live.connection_manager.aioredis.from_url", lambda *a, **k: fake_redis)
     mgr = ConnectionManager(cache=FakeCache())
     return mgr, fake_redis
 
@@ -548,7 +548,7 @@ async def test_cleanup_language_stream_publishes_and_removes_task(monkeypatch):
     async def publish(session_id, cmd, lang):
         seen.append((session_id, cmd, lang))
 
-    monkeypatch.setattr("services.connection_manager.asyncio.sleep", no_sleep)
+    monkeypatch.setattr("services.live.connection_manager.asyncio.sleep", no_sleep)
     monkeypatch.setattr(mgr, "is_session_active_global", active)
     monkeypatch.setattr(mgr, "_publish_control_to_owner", publish)
     mgr.cleanup_tasks["s1"] = {"fr": object()}
@@ -568,7 +568,7 @@ async def test_cleanup_language_stream_inactive_and_cancelled(monkeypatch):
     async def inactive(_sid):
         return False
 
-    monkeypatch.setattr("services.connection_manager.asyncio.sleep", no_sleep)
+    monkeypatch.setattr("services.live.connection_manager.asyncio.sleep", no_sleep)
     monkeypatch.setattr(mgr, "is_session_active_global", inactive)
     mgr.cleanup_tasks["s1"] = {"fr": object()}
     await mgr._cleanup_language_stream("s1", "fr")
@@ -577,7 +577,7 @@ async def test_cleanup_language_stream_inactive_and_cancelled(monkeypatch):
     async def cancel_sleep(_):
         raise asyncio.CancelledError()
 
-    monkeypatch.setattr("services.connection_manager.asyncio.sleep", cancel_sleep)
+    monkeypatch.setattr("services.live.connection_manager.asyncio.sleep", cancel_sleep)
     mgr.cleanup_tasks["s2"] = {"de": object()}
     await mgr._cleanup_language_stream("s2", "de")
     assert "de" not in mgr.cleanup_tasks["s2"]
@@ -649,7 +649,7 @@ async def test_record_attendee_success_and_error_paths(monkeypatch):
         async def __aexit__(self, exc_type, exc, tb):
             return False
 
-    monkeypatch.setattr("services.connection_manager.AsyncSessionLocal", lambda: Ctx())
+    monkeypatch.setattr("services.live.connection_manager.AsyncSessionLocal", lambda: Ctx())
     await mgr._record_attendee("s1", "u1")
     assert called == {"exec": 1, "commit": 1}
 
@@ -660,7 +660,7 @@ async def test_record_attendee_success_and_error_paths(monkeypatch):
         async def __aexit__(self, exc_type, exc, tb):
             return False
 
-    monkeypatch.setattr("services.connection_manager.AsyncSessionLocal", lambda: BadCtx())
+    monkeypatch.setattr("services.live.connection_manager.AsyncSessionLocal", lambda: BadCtx())
     await mgr._record_attendee("s1", "u2")
 
 

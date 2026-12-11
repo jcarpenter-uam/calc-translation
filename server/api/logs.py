@@ -1,5 +1,5 @@
 import logging
-import os
+import asyncio
 from collections import deque
 
 from core.authentication import get_admin_user_payload
@@ -12,23 +12,23 @@ router = APIRouter(prefix="/api/logs")
 LOG_FILE = "server.log"
 
 
-@router.get("/")
+def _tail(lines: int) -> list[str]:
+    with open(LOG_FILE, "r", encoding="utf-8", errors="ignore") as log_file:
+        return list(deque(log_file, maxlen=lines))
+
+
+@router.get("/", dependencies=[Depends(get_admin_user_payload)])
 async def get_server_logs(
     lines: int = Query(100, ge=1, le=1000),
-    dependencies=[Depends(get_admin_user_payload)],
 ):
     """
     Returns the last N lines of the server log file.
     """
-    if not os.path.exists(LOG_FILE):
-        return {"logs": ["Log file not found."]}
-
     try:
-        with open(LOG_FILE, "r", encoding="utf-8", errors="ignore") as f:
-            last_lines = deque(f, maxlen=lines)
-            return {"logs": list(last_lines)}
-
-    except Exception as e:
+        return {"logs": await asyncio.to_thread(_tail, lines)}
+    except FileNotFoundError:
+        return {"logs": ["Log file not found."]}
+    except OSError as e:
         logger.error(f"Failed to read log file: {e}")
         raise HTTPException(status_code=500, detail="Could not read logs")
 

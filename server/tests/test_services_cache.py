@@ -5,7 +5,7 @@ import json
 
 import pytest
 
-from services import cache as cache_mod
+from services.live import cache as cache_mod
 
 
 class FakePipeline:

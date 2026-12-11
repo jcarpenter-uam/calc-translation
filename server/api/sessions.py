@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import os
 import urllib.parse
@@ -154,7 +155,7 @@ def create_sessions_router() -> APIRouter:
                     OUTPUT_DIR, integration, safe_session_id, file_name
                 )
 
-                if not os.path.isfile(file_path):
+                if not await asyncio.to_thread(os.path.isfile, file_path):
                     logger.warning(f"Transcript file not found on disk: {file_path}")
                     raise HTTPException(
                         status_code=status.HTTP_404_NOT_FOUND,
@@ -177,7 +178,7 @@ def create_sessions_router() -> APIRouter:
                 logger.warning(
                     f"Failed download attempt by user '{cookie_user_id}' for session '{session_id}': {e.detail}"
                 )
-                raise e
+                raise
             except Exception as e:
                 logger.error(
                     f"Unexpected error for user '{cookie_user_id}' downloading session '{session_id}': {e}",

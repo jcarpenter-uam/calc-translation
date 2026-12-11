@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from services import email
+from services.post_meeting import email
 
 
 class FakeMsalApp:

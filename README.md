@@ -9,7 +9,7 @@ This project is a comprehensive real-time transcription and translation platform
 ## Features
 
 - **Dual Operation Modes:**
-  - **Zoom Integration:** Connects seamlessly via Zoom RTMS (Real-time Media Stream) to capture high-quality meeting audio without a "ghost" participant.
+  - **Zoom Integration:** Receives meeting audio through Zoom RTMS without a bot participant. The Python RTMS bridge and FastAPI server share one application container.
   - **Standalone Mode:** Allows hosts to stream audio directly from their local microphone, making it perfect for in-person presentations or non-Zoom calls.
 - **Smart Backfill:** Utilizing Alibaba's Qwen LLM, the system instantly translates the entire session history when a user joins late or switches their target language, ensuring no context is lost.
 - **AI Summaries:** Using the meeting transcript a meeting summary is emailed to each meeting attendee at the end of a meeting.
@@ -18,4 +18,10 @@ This project is a comprehensive real-time transcription and translation platform
 
 ## How It Works
 
-<img width="2552" height="1594" alt="mermaid-diagram-2026-01-21-164458" src="https://github.com/user-attachments/assets/3e9d4e38-d6a1-4087-a465-5b2bf1c5a63b" />
+Zoom RTMS or a standalone microphone sends audio to FastAPI, which uses Soniox
+to produce live captions. Redis coordinates viewer delivery and transcript
+replay. After a meeting, the app exports WebVTT and can email localized
+summaries and transcripts.
+
+See [HOW-TO.md](HOW-TO.md) for deployment and live acceptance, or
+[AGENTS.md](AGENTS.md) for repository structure and development guidance.

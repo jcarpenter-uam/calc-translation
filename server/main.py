@@ -1,4 +1,5 @@
 import logging
+from pathlib import Path
 
 from core.logging_setup import setup_logging
 
@@ -19,18 +20,18 @@ from api.metrics import create_metrics_router
 from api.reviews import create_review_router
 from api.sessions import create_sessions_router
 from api.tenants import create_tenant_router
-from api.transcribe import create_transcribe_router
+from api.transcribe import create_transcribe_router, create_zoom_control_router
 from api.users import create_user_router
 from api.viewing import create_viewer_router
 from core import db
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
-from services.cache import TranscriptCache
-from services.connection_manager import ConnectionManager
-from services.receiver import close_receiver_resources
-from services.backfill import BackfillService
-from services.summary import SummaryService
+from services.live.backfill import BackfillService
+from services.live.cache import TranscriptCache
+from services.live.connection_manager import ConnectionManager
+from services.live.receiver import close_receiver_resources
+from services.post_meeting.summary import SummaryService
 
 app = FastAPI(
     title="CALC Transcription and Translation API",
@@ -58,13 +59,14 @@ viewer_manager = ConnectionManager(cache=transcript_cache)
 
 @app.on_event("shutdown")
 async def shutdown_event():
+    await close_receiver_resources()
     await viewer_manager.close()
     await transcript_cache.close()
-    await close_receiver_resources()
     await close_http_client()
 
 transcribe_router = create_transcribe_router(viewer_manager=viewer_manager)
 app.include_router(transcribe_router)
+app.include_router(create_zoom_control_router(viewer_manager))
 
 viewer_router = create_viewer_router(viewer_manager=viewer_manager)
 app.include_router(viewer_router)
@@ -87,7 +89,10 @@ app.include_router(bug_reports_router)
 logs_router = create_logs_router()
 app.include_router(logs_router)
 
-metrics_router = create_metrics_router(viewer_manager=viewer_manager)
+metrics_router = create_metrics_router(
+    viewer_manager=viewer_manager,
+    rtms_metrics_file=Path(settings.ZM_RTMS_METRICS_FILE),
+)
 app.include_router(metrics_router)
 
 reviews_router = create_review_router()
@@ -95,6 +100,12 @@ app.include_router(reviews_router)
 
 calender_router = create_calender_router()
 app.include_router(calender_router)
+
+
+@app.get("/healthz", include_in_schema=False)
+async def health():
+    return {"status": "ok"}
+
 
 app.mount(
     "/icon.png",
@@ -121,4 +132,6 @@ async def serve_spa(request: Request, full_path: str):
     Serve the single-page application's index.html for any path
     not handled by API routes or static file mounts.
     """
+    if full_path.split("/", 1)[0] in {"api", "ws"}:
+        raise HTTPException(status_code=404, detail="Not found")
     return FileResponse("web/dist/index.html")

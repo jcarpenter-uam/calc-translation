@@ -1,3 +1,5 @@
+"""Generate translated history for viewers joining an active meeting."""
+
 import asyncio
 import logging
 import random

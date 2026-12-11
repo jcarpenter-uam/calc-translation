@@ -1,165 +1,91 @@
-## Prerequisites
+# Deploy CALC Translation
 
-- **Soniox:** Used as the current transcription/translation model. An API key can be obtained [here](https://soniox.com/docs/)
-- **Qwen-MT-Turbo:** Used as the current backfill model. An API key can be obtained [here](https://www.alibabacloud.com/help/en/model-studio/stream)
-- **Ollama** Used for end of meeting summaries. This can be run locally or using Ollama Cloud. Details can be found [here](https://docs.ollama.com/cloud)
-- **2 Entra Applications** One is used simply for the Mail.Send permission, The other is used for getting the users email and calender information
+The `translation-server` image serves the web bundle and API on `8000`. When
+enabled, the Python Zoom RTMS bridge runs on `8080` as a separate process in
+the same container. Both run as non-root.
 
-## Installation
+## Start the application
 
-**Docker Compose**
+1. Save your configuration as `server/env`, using
+   [`server/env.example`](server/env.example) as a template. Keep it untracked.
+   `CALC_ENV_FILE` can point Compose to another file.
+2. Set `DATABASE_URL` and `REDIS_URL` for your PostgreSQL and Redis services, then
+   run `docker compose up -d` from the repository root. For disposable local
+   testing, run `docker compose --profile local-infra up -d` instead. Within
+   Compose the database and Redis hosts are `postgres` and `redis`; the example
+   database user and database are `calc` and `calc_translation`. If you set
+   `CALC_POSTGRES_PASSWORD`, use the same password in `DATABASE_URL`. Do not
+   use the development password in production.
+3. Point public app traffic to port `8000` and preserve WebSocket upgrade
+   headers at the proxy. Route the public HTTPS Zoom webhook URL ending in
+   `/zoom` to port `8080`. The [Compose file](compose.yaml) binds host ports to
+   loopback by default; a containerized proxy can instead use the Compose network.
 
-```bash
-services:
-  translation-server:
-    image: ghcr.io/jcarpenter-uam/calc-translation/translation-server:latest
-    container_name: translation-server
-    restart: unless-stopped
-    ports:
-      - "8000:8000"
-    environment:
-      - APP_BASE_URL=${APP_BASE_URL}
-      - SONIOX_API_KEY=${SONIOX_API_KEY}
-      - ALIBABA_API_KEY=${ALIBABA_API_KEY}
-      - MAX_CACHE_MB=${MAX_CACHE_MB}
-      - REDIS_URL=${REDIS_URL}
-      - REDIS_KEY_PREFIX=${REDIS_KEY_PREFIX}
-      - RECEIVER_LEASE_TTL_SECONDS=${RECEIVER_LEASE_TTL_SECONDS}
-      - RECEIVER_LEASE_HEARTBEAT_SECONDS=${RECEIVER_LEASE_HEARTBEAT_SECONDS}
-      - RECEIVER_LEASE_WAIT_SECONDS=${RECEIVER_LEASE_WAIT_SECONDS}
-      - DATABASE_URL=${DATABASE_URL}
-      - ENCRYPTION_KEY=${ENCRYPTION_KEY}
-      - JWT_SECRET_KEY=${JWT_SECRET_KEY}
-      - ZM_PUBLIC_KEY=${ZM_PUBLIC_KEY}
-      - ZM_RTMS_CLIENT=${ZM_RTMS_CLIENT}
-      - ZM_RTMS_SECRET=${ZM_RTMS_SECRET}
-      - MAILER_TENANT_ID=${MAILER_TENANT_ID}
-      - MAILER_CLIENT_ID=${MAILER_CLIENT_ID}
-      - MAILER_CLIENT_SECRET=${MAILER_CLIENT_SECRET}
-      - MAILER_SENDER_EMAIL=${MAILER_SENDER_EMAIL}
-      - OLLAMA_BASE_URL=${OLLAMA_BASE_URL}
-      - OLLAMA_API_KEY=${OLLAMA_API_KEY}
-      - OLLAMA_MODEL=${OLLAMA_MODEL}
-      - LOGGING_LEVEL=${LOGGING_LEVEL}
-    volumes:
-      - translation-logs:/app/logs
-      - translation-vtts:/app/output
-    networks:
-      - calc-translation
+Release CI builds from Git. For a local image build, use a clean checkout or
+`git archive --format=tar.gz HEAD | docker build -t calc-translation:local -`.
+Do not build from a working tree containing local secrets or build artifacts.
 
-  zoom-rtms:
-    image: ghcr.io/jcarpenter-uam/calc-translation/zoom-rtms:latest
-    container_name: zoom-rtms
-    restart: unless-stopped
-    ports:
-      - "8080:8080"
-    environment:
-      - ZM_RTMS_CLIENT=${ZM_RTMS_CLIENT}
-      - ZM_RTMS_SECRET=${ZM_RTMS_SECRET}
-      - ZM_WEBHOOK_SECRET=${ZM_WEBHOOK_SECRET}
-      - ZM_PRIVATE_KEY=${ZM_PRIVATE_KEY}
-      - BASE_SERVER_URL=ws://translation-server:8000/ws/transcribe
-    depends_on:
-      - translation-server
-    networks:
-      - calc-translation
+## Provider settings
 
-volumes:
-  translation-logs:
-  translation-vtts:
+- **Soniox:** `SONIOX_API_KEY` is used by the API for `stt-rt-v6`. Never put it
+  in web or desktop configuration.
+- **Zoom:** The user-managed Marketplace app needs `meeting:read:meeting_audio`
+  and the RTMS started, interrupted (where available), and stopped events.
+  Configure `ZM_RTMS_CLIENT`, `ZM_RTMS_SECRET`, `ZM_RTMS_WEBHOOK_SECRET` (Zoom's
+  separate Secret Token), `ZM_PRIVATE_KEY`, and `ZM_PUBLIC_KEY`.
+  `ZM_WEBHOOK_SECRET` remains an alias. The key pair is for internal bridge
+  calls, not webhook validation. PEM values can use `\n` escapes.
+- **Other providers:** Configure Alibaba DashScope for Qwen backfill, Ollama
+  for summaries, and Microsoft Graph for attendee mail. An application
+  container cannot use `localhost` to reach a separate Ollama service.
 
-networks:
-  calc-translation:
-    driver: bridge
-```
+The template disables Zoom. Use `ZOOM_RTMS_ENABLED=true` after configuring it,
+or `auto` to start the bridge when its private key is present. Use `false` for
+standalone-only installs or an external bridge. The SDK installs on glibc
+Linux x86-64 and macOS ARM64. If the API host is unsupported, keep the bridge
+on a supported host and set `BASE_SERVER_URL` to the API's `/ws/transcribe` base.
+Never route the same meeting to both bridges.
 
-**Expected Variables**
+## Health, metrics, and upgrades
 
-```bash
-### ------ ZOOM INTEGRATION ------
-## Core Configuration (Required)
-#
-# Get these for your app in the zoom dev interface
-# These are used for both containers
-ZM_RTMS_CLIENT=
-ZM_RTMS_SECRET=
-ZM_WEBHOOK_SECRET=
-#
-# Private key pair
-# openssl genrsa -out private-key.pem 2048
-ZM_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\n<KEY_BODY>\n-----END PRIVATE KEY-----"
-#
-# The URL for the integration to reach the server
-BASE_SERVER_URL="ws://localhost:8000/ws/transcribe" # Default if not set
-#
-# Port the server runs on
-PORT=8080 # Default if not set
+- Check the API at `:8000/healthz` and the bridge poller at `:8080/healthz`.
+  Scrape **only `:8000/api/metrics`** for both processes. The bridge snapshot
+  updates every second; missing or older-than-five-second samples are omitted
+  without affecting API metrics. Keep the scrape endpoint behind your
+  monitoring network or proxy.
+- For an external Python bridge, set `ZM_RTMS_METRICS_FILE` in both processes to
+  the same private shared path if you want its metrics included.
+- Keep PostgreSQL data, Redis configuration, app secrets, and the `/app/output`
+  and `/app/logs` mounts when upgrading. Replicas serving transcript downloads
+  need a shared `/app/output` mount. If you previously used the old Compose
+  project's default name `deploy`, run `docker compose -p deploy up -d` to
+  keep using its volumes.
+- To roll back Zoom ingest, disable the built-in bridge, start the previously
+  published Node bridge image, and route the webhook back to it. During that
+  rollback, scrape the old bridge's metrics separately.
 
-### ------ SERVER ------
-## Core Configuration (Required)
-#
-# The base URL for your application
-APP_BASE_URL="http://localhost:8000" # Default if not set
-#
-# Get this from your Soniox account dashboard.
-SONIOX_API_KEY=
-#
-# API Key for Alibaba DashScope (for Qwen-MT-Turbo Backfill)
-ALIBABA_API_KEY=
-#
-# Encryption key for storing secrets
-# python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
-ENCRYPTION_KEY=""
-#
-# A secret token to authenticate incoming WebSocket connections.
-# This should be a long, random string.
-JWT_SECRET_KEY="a-very-long-and-random-secret-string-that-you-generate"
-#
-# Public key pair
-# openssl rsa -in private-key.pem -pubout -out public-key.pem
-ZM_PUBLIC_KEY="-----BEGIN PUBLIC KEY-----\n<KEY_BODY>\n-----END PUBLIC KEY-----"
-#
-# Database URL
-DATABASE_URL="postgresql://user:password@localhost:5432/calc-translation"
-#
-# Senders Email
-# The email you want summaries & transcripts to be sent as
-# It is best to setup a seperate app for the Mail Send permissions
-MAILER_TENANT_ID=
-MAILER_CLIENT_ID=
-MAILER_CLIENT_SECRET=
-MAILER_SENDER_EMAIL="translation@your-domain.com"
+## Live cutover checklist
 
-## General Settings
-#
-# Log level for the console. Options: DEBUG, INFO, ERROR
-# Session log files are always saved at a detailed level.
-LOGGING_LEVEL=INFO # Default if not set
-#
-# The max size (in MB) for each session/language Redis transcript cache.
-# Once exceeded, the oldest entries are evicted.
-MAX_CACHE_MB=10 # Default if not set
-#
-# Redis URL for transcript cache/session cache state
-REDIS_URL="redis://redis:6379/0" # Default if not set
-#
-# Prefix used for Redis keys
-REDIS_KEY_PREFIX="calc-translation" # Default if not set
-#
-# Redis is also used for cross-instance Pub/Sub session fanout and language control routing.
-#
-# Lease TTL for active receiver ownership (host transcription socket failover window)
-RECEIVER_LEASE_TTL_SECONDS=30 # Default if not set
-#
-# How often the active receiver refreshes the ownership lease
-RECEIVER_LEASE_HEARTBEAT_SECONDS=10 # Default if not set
-#
-# How long a reconnecting receiver waits to acquire lease before rejecting
-RECEIVER_LEASE_WAIT_SECONDS=6 # Default if not set
-#
-# Ollama Summerization
-# This sends meeting summaries to each user in their language
-OLLAMA_BASE_URL="http://localhost:11434" # Default if not set
-OLLAMA_API_KEY="" # Default if not set
-OLLAMA_MODEL="llama3:8b" # Default if not set
-```
+1. Validate the public webhook URL in the Zoom Marketplace. With two speakers,
+   verify intelligible audio, distinct speaker labels, and live partial and final
+   captions.
+2. Join from web and desktop, join late, then change languages. Check replay
+   and backfill. Repeat with standalone capture in one- and two-way modes.
+3. Interrupt the primary RTMS stream while a standby is active. Captions
+   should recover without ending the session. Also test API disconnect and
+   bridge restart. If Zoom does not send a fresh start or interruption event
+   after a bridge restart, you may need to restart the Zoom stream.
+4. End normally. Verify the final words appear in the WebVTT export and
+   attendees receive their expected summaries and transcripts. If using
+   multiple API replicas, download through one that didn't write the export.
+5. Revoke a disposable Zoom stream. Verify the bridge stops, the managed
+   artifacts are removed, and pending local summary/mail work is canceled.
+   CALC cannot recall already delivered email.
+6. Measure median and p95 join and audio-to-viewer latency under expected
+   concurrency. The deterministic first-token test is not a production
+   latency benchmark.
+
+Graceful API shutdown gives post-meeting work time to finish. It is not a
+durable queue; an abrupt stop can still interrupt summary or email delivery.
+
+For code ownership and developer verification, start with [AGENTS.md](AGENTS.md).

@@ -1,3 +1,5 @@
+"""Generate attendee summaries from completed meeting transcripts."""
+
 import asyncio
 import logging
 import os
@@ -10,6 +12,7 @@ from core.logging_setup import log_step
 from models.meetings import Meeting
 from models.summaries import Summary
 from models.users import User
+from .artifacts import write_text_atomically
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 
@@ -42,11 +45,7 @@ class SummaryService:
         return await asyncio.to_thread(_read)
 
     async def _write_text_file(self, path: str, content: str):
-        def _write():
-            with open(path, "w", encoding="utf-8") as f:
-                f.write(content)
-
-        await asyncio.to_thread(_write)
+        await asyncio.to_thread(write_text_atomically, path, content)
 
     def _clean_vtt_content(self, vtt_content: str) -> str:
         lines = vtt_content.splitlines()

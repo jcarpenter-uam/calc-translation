@@ -1,8 +1,12 @@
+"""Local socket delivery and cross-instance coordination."""
+
 import asyncio
+import inspect
 import json
 import logging
 import threading
 import uuid
+from contextvars import ContextVar
 from datetime import datetime
 from typing import Any, Callable, Dict, List, Set
 
@@ -11,9 +15,11 @@ from core.db import AsyncSessionLocal
 from core.logging_setup import log_step, session_id_var
 from fastapi import WebSocket
 from redis import asyncio as aioredis
+from redis.exceptions import RedisError
 from sqlalchemy import text
 
 from .cache import TranscriptCache
+from .viewer_delivery import ViewerDelivery
 
 logger = logging.getLogger(__name__)
 
@@ -27,6 +33,9 @@ class ConnectionManager:
         self.active_transcription_sessions: Dict[str, Dict[str, Any]] = {}
         self.socket_languages: Dict[WebSocket, str] = {}
         self.socket_users: Dict[WebSocket, str] = {}
+        self._viewer_sessions: Dict[WebSocket, str] = {}
+        self._viewer_deliveries: Dict[WebSocket, ViewerDelivery] = {}
+        self._remote_routing: ContextVar[bool | None] = ContextVar("remote_routing", default=None)
 
         self.language_request_callbacks: Dict[str, Callable[[str], Any]] = {}
         self.language_removal_callbacks: Dict[str, Callable[[str], Any]] = {}
@@ -54,7 +63,16 @@ class ConnectionManager:
 
     async def start(self):
         if not self._pubsub_task:
-            self._pubsub_task = asyncio.create_task(self._pubsub_loop())
+            self._pubsub_task = asyncio.create_task(self._run_pubsub())
+
+    async def _run_pubsub(self):
+        while True:
+            try:
+                await self._pubsub_loop()
+                return
+            except (RedisError, OSError):
+                logger.warning("Redis session subscription disconnected; resubscribing", exc_info=True)
+                await asyncio.sleep(1)
 
     async def close(self):
         if self._pubsub_task:
@@ -64,6 +82,8 @@ class ConnectionManager:
             except asyncio.CancelledError:
                 pass
             self._pubsub_task = None
+        await asyncio.gather(*(delivery.close() for delivery in self._viewer_deliveries.values()))
+        self._viewer_deliveries.clear()
         await self._redis.aclose()
 
     def _session_meta_key(self, session_id: str) -> str:
@@ -211,7 +231,7 @@ class ConnectionManager:
             return
 
         try:
-            if asyncio.iscoroutinefunction(callback):
+            if inspect.iscoroutinefunction(callback):
                 await callback(language_code)
             else:
                 callback(language_code)
@@ -225,14 +245,24 @@ class ConnectionManager:
             return
 
         payload_lang = payload.get("target_language")
-        session_meta = await self.get_session_metadata_global(session_id)
-        is_shared_two_way_mode = bool(session_meta.get("shared_two_way_mode"))
+        # Current publishers send the routing mode in the Redis envelope. A
+        # missing hint (including messages from older replicas) uses Redis.
+        hinted_mode = self._remote_routing.get()
+        if hinted_mode is None:
+            session_meta = await self.get_session_metadata_global(session_id)
+            is_shared_two_way_mode = bool(session_meta.get("shared_two_way_mode"))
+        else:
+            is_shared_two_way_mode = hinted_mode
         connections_to_send = []
 
         for conn in self.sessions[session_id]:
             user_lang = self.socket_languages.get(conn)
             if is_shared_two_way_mode or not payload_lang or user_lang == payload_lang:
-                connections_to_send.append(conn)
+                delivery = self._viewer_deliveries.get(conn)
+                if delivery:
+                    delivery.enqueue(payload)
+                else:
+                    connections_to_send.append(conn)
 
         if connections_to_send:
             tasks = [conn.send_json(payload) for conn in connections_to_send]
@@ -240,15 +270,10 @@ class ConnectionManager:
 
     async def _pubsub_loop(self):
         pubsub = self._redis.pubsub()
-        await pubsub.psubscribe(self._session_events_pattern)
-        await pubsub.subscribe(self._control_channel)
-
-        with log_step("CONN-MANAGER"):
-            logger.info(
-                f"Redis pubsub loop started for instance {self._instance_id}."
-            )
-
         try:
+            await pubsub.psubscribe(self._session_events_pattern)
+            await pubsub.subscribe(self._control_channel)
+            logger.info("Redis pubsub started for instance %s", self._instance_id)
             while True:
                 message = await pubsub.get_message(
                     ignore_subscribe_messages=True, timeout=1.0
@@ -266,6 +291,8 @@ class ConnectionManager:
                     parsed = json.loads(data)
                 except json.JSONDecodeError:
                     continue
+                if not isinstance(parsed, dict):
+                    continue
 
                 if msg_type == "pmessage":
                     sender_instance = parsed.get("sender_instance")
@@ -274,7 +301,11 @@ class ConnectionManager:
                     session_id = parsed.get("session_id")
                     payload = parsed.get("payload")
                     if session_id and isinstance(payload, dict):
-                        await self._send_to_local_viewers(session_id, payload)
+                        routing_token = self._remote_routing.set(parsed.get("shared_two_way_mode"))
+                        try:
+                            await self._send_to_local_viewers(session_id, payload)
+                        finally:
+                            self._remote_routing.reset(routing_token)
                         if (
                             payload.get("type") == "status"
                             and payload.get("status") == "active"
@@ -378,6 +409,7 @@ class ConnectionManager:
                 self.sessions[new_session_id].extend(old_connections)
 
                 for ws in old_connections:
+                    self._viewer_sessions[ws] = new_session_id
                     if ws in self.socket_users:
                         migrated_users.add(self.socket_users[ws])
 
@@ -388,7 +420,7 @@ class ConnectionManager:
 
                 for ws in old_connections:
                     try:
-                        await ws.send_json({"type": "status", "status": "active"})
+                        await self.send_viewer_status(ws, {"type": "status", "status": "active"})
                     except Exception as e:
                         logger.warning(
                             f"Failed to send status update during migration: {e}"
@@ -454,6 +486,8 @@ class ConnectionManager:
             if session_id not in self.sessions:
                 self.sessions[session_id] = []
             self.sessions[session_id].append(websocket)
+            self._viewer_sessions[websocket] = session_id
+            delivery = self._viewer_deliveries[websocket] = ViewerDelivery(websocket)
 
             session_meta = await self.get_session_metadata_global(session_id)
             is_shared_two_way_mode = bool(session_meta.get("shared_two_way_mode"))
@@ -486,9 +520,11 @@ class ConnectionManager:
 
             if history:
                 for payload in history:
-                    await websocket.send_json(payload)
+                    await asyncio.wait_for(websocket.send_json(payload), timeout=5)
 
-            total_count = len(self.sessions[session_id])
+            delivery.start()
+
+            total_count = len(self.sessions.get(self._viewer_sessions.get(websocket, session_id), []))
             language_counts = {}
             for ws in self.sessions.get(session_id, []):
                 lang = self.socket_languages.get(ws, "unknown")
@@ -506,9 +542,17 @@ class ConnectionManager:
         finally:
             session_id_var.reset(session_token)
 
+    async def send_viewer_status(self, websocket: WebSocket, payload: dict):
+        delivery = self._viewer_deliveries.get(websocket)
+        if delivery:
+            delivery.enqueue(payload)
+        else:
+            await websocket.send_json(payload)
+
     async def disconnect(self, websocket: WebSocket, session_id: str):
         """Removes a WebSocket connection from the active list for a session."""
 
+        session_id = self._viewer_sessions.pop(websocket, session_id)
         session_token = session_id_var.set(session_id)
 
         try:
@@ -524,6 +568,9 @@ class ConnectionManager:
                     self.sessions[session_id].remove(websocket)
                 if not self.sessions[session_id]:
                     del self.sessions[session_id]
+            delivery = self._viewer_deliveries.pop(websocket, None)
+            if delivery:
+                await delivery.close()
 
             total_count = len(self.sessions.get(session_id, []))
             lang_count = 0
@@ -591,17 +638,23 @@ class ConnectionManager:
 
         if payload.get("message_id") and effective_payload_lang:
             await self.cache.process_message(session_id, effective_payload_lang, payload)
-        await self._send_to_local_viewers(session_id, payload)
-
         envelope = json.dumps(
             {
                 "session_id": session_id,
                 "sender_instance": self._instance_id,
+                "shared_two_way_mode": is_shared_two_way_mode,
                 "payload": payload,
             },
             separators=(",", ":"),
         )
-        await self._redis.publish(self._session_events_channel(session_id), envelope)
+        try:
+            await self._redis.publish(self._session_events_channel(session_id), envelope)
+        finally:
+            routing_token = self._remote_routing.set(is_shared_two_way_mode)
+            try:
+                await self._send_to_local_viewers(session_id, payload)
+            finally:
+                self._remote_routing.reset(routing_token)
 
     async def register_transcription_session(
         self,

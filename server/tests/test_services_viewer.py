@@ -3,7 +3,7 @@ from types import SimpleNamespace
 import pytest
 from fastapi import WebSocketDisconnect
 
-from services import viewer
+from services.live import viewer
 from tests.helpers import FakeResult, fake_session_local
 
 
@@ -132,4 +132,4 @@ async def test_handle_viewer_session_unexpected_error_is_caught(monkeypatch):
     ws = FakeWebSocket()
     mgr = BadManager(active_map={"s1": True})
     await viewer.handle_viewer_session(ws, "s1", mgr, "en", "u1")
-    assert mgr.disconnected == []
+    assert mgr.disconnected == ["s1"]

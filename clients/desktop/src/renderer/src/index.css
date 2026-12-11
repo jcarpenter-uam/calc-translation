@@ -1,0 +1,53 @@
+@import "tailwindcss";
+@config "../../../tailwind.config.mjs";
+
+/* Makes any theme transitions less painful to look at */
+:root * {
+  transition-property: background-color, color, border-color, fill, stroke;
+  transition-duration: 200ms;
+  transition-timing-function: ease;
+}
+
+/* Makes titlebar draggable */
+@layer components {
+  .app-region-drag {
+    -webkit-app-region: drag;
+  }
+  .app-region-no-drag {
+    -webkit-app-region: no-drag;
+  }
+}
+
+/* Hides the vertical scrollbar */
+@layer base {
+  html {
+    /* background-color: #ffffff; */
+    /* color: #18181b; */
+    transition-property: font-size;
+    transition-duration: 200ms;
+    transition-timing-function: ease-out;
+  }
+  /* html.dark { */
+  /*   background-color: #18181b; */
+  /*   color: #f4f4f5; */
+  /* } */
+  body {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  html::-webkit-scrollbar,
+  body::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@layer utilities {
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
+  }
+
+  .scrollbar-none {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+}

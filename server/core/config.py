@@ -4,8 +4,6 @@ from pathlib import Path
 from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-from core.rtms_metrics import DEFAULT_RTMS_METRICS_FILE
-
 
 class Settings(BaseSettings):
     """
@@ -47,10 +45,14 @@ class Settings(BaseSettings):
     ENCRYPTION_KEY: str
     JWT_SECRET_KEY: str
 
+    ZOOM_RTMS_ENABLED: str = "auto"
+    BASE_SERVER_URL: str = "ws://127.0.0.1:8000/ws/transcribe"
+    ZM_PRIVATE_KEY: str = ""
     ZM_PUBLIC_KEY: str = ""
     ZM_RTMS_CLIENT: str = ""
     ZM_RTMS_SECRET: str = ""
-    ZM_RTMS_METRICS_FILE: str = DEFAULT_RTMS_METRICS_FILE
+    ZM_RTMS_WEBHOOK_SECRET: str = ""
+    ZM_WEBHOOK_SECRET: str = ""
 
     MAILER_TENANT_ID: str
     MAILER_CLIENT_ID: str

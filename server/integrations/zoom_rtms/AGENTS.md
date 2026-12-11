@@ -1,12 +1,13 @@
-# server/integrations/zoom_rtms/ — Zoom Audio Bridge
+# server/integrations/zoom_rtms/ — Zoom Media Runtime
 
 Applies on top of [integrations/AGENTS.md](../AGENTS.md). Also read the
 [API guide](../../api/AGENTS.md) and [live service guide](../../services/live/AGENTS.md)
 when changing what crosses the ingest boundary.
 
-- `__main__.py` starts the bridge (`8080` by default); `webhook.py` serves
-  signed `POST /zoom` and bridge `GET /healthz`. Keep URL validation, webhook signature
-  checks, and RTMS join credentials distinct.
+- `runtime.py` owns the optional SDK poller and starts/stops with FastAPI.
+  `webhook.py` serves signed `POST /zoom` and `GET /zoom/healthz` on the same
+  API port (`8000` by default). Keep URL validation, webhook signature checks,
+  and RTMS join credentials distinct.
 - `streams.py` owns stream lifecycle, duplicate event handling, reconnects,
   and primary/standby promotion. A new start for an already active stream can be a
   recovery event, not a duplicate. Distinguish recoverable interruption, actual end,
@@ -19,8 +20,10 @@ when changing what crosses the ingest boundary.
   Coordinate managed asset removal with the
   [post-meeting guide](../../services/post_meeting/AGENTS.md); already delivered
   email cannot be recalled by CALC.
-- The bridge publishes a local metrics snapshot; `/api/metrics` on FastAPI
-  is the only scrape target. Do not reintroduce a bridge `/metrics` endpoint.
+- `/api/metrics` reads RTMS counters in process; do not add a file handoff or
+  a second endpoint. Legacy Zoom process CPU/RSS metrics describe the shared
+  API process, not independent bridge resource usage. `calc_translation_zoom_poller_up`
+  indicates whether the SDK poller is running when Zoom is enabled.
 - The pinned SDK installs from `server/requirements.txt` where supported:
   glibc Linux x86-64 or macOS ARM64. Preserve standalone startup elsewhere.
 
@@ -32,12 +35,15 @@ when changing what crosses the ingest boundary.
   Zoom Secret Token), `ZM_PRIVATE_KEY`, and `ZM_PUBLIC_KEY`. `ZM_WEBHOOK_SECRET`
   is an alias. The key pair authenticates internal bridge calls, not Zoom
   webhook delivery. PEM values can use `\n` escapes.
-- `ZOOM_RTMS_ENABLED=true` enables the bridge; `auto` starts it when its private
-  key is present. Use `false` for standalone-only deployments or an external
-  bridge. On unsupported hosts, run the bridge on a supported host and set
-  `BASE_SERVER_URL` to the API's `/ws/transcribe` base.
-- For an external Python bridge, configure the same private shared
-  `ZM_RTMS_METRICS_FILE` path in both processes to include its metrics.
+- `ZOOM_RTMS_ENABLED=true` enables RTMS; `auto` starts it when its private key
+  is present. Use `false` for standalone-only deployments or unsupported hosts.
+  Uvicorn in Docker uses one worker. If running multiple API replicas, route
+  a meeting's Zoom webhooks to the replica that owns its RTMS streams.
+- The signed audio forwarding contract still uses loopback
+  `ws://127.0.0.1:8000/ws/transcribe` by default. Set `BASE_SERVER_URL` if the
+  API listens at a different address. The public webhook stays at `POST /zoom`.
+- Native SDK failures and callback stalls are no longer isolated from the API.
+  Verify both Zoom and standalone latency when changing callback work.
 - To roll back to the previously published Node image, disable the Python bridge,
   route the webhook back to the Node service, and scrape its metrics separately.
   Never route one meeting to both bridges.

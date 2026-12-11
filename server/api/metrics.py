@@ -3,14 +3,13 @@ import gc
 import logging
 import os
 import time
-from pathlib import Path
+from collections.abc import Callable
 from typing import Any
 
 import psutil
 from fastapi import APIRouter
 from fastapi.responses import PlainTextResponse
 
-from core.rtms_metrics import DEFAULT_RTMS_METRICS_FILE, read_rtms_metrics
 from services.live.connection_manager import ConnectionManager
 from services.live.receiver import ACTIVE_SESSIONS
 
@@ -458,7 +457,8 @@ def _to_prometheus_text(metrics: dict[str, Any]) -> str:
 
 def create_metrics_router(
     viewer_manager: ConnectionManager,
-    rtms_metrics_file: Path = Path(DEFAULT_RTMS_METRICS_FILE),
+    *,
+    collect_zoom_metrics: Callable[[], str] | None = None,
 ):
     """
     Creates the REST API router for metrics.
@@ -511,7 +511,8 @@ def create_metrics_router(
         if not metrics:
             metrics = await _collect_server_metrics(viewer_manager)
         body = _to_prometheus_text(metrics)
-        body += await asyncio.to_thread(read_rtms_metrics, rtms_metrics_file)
+        if collect_zoom_metrics is not None:
+            body += collect_zoom_metrics()
         return PlainTextResponse(
             content=body,
             media_type="text/plain; version=0.0.4; charset=utf-8",

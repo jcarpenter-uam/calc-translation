@@ -11,10 +11,10 @@ Vite bundle from `web/dist`; unknown
 and integration work with the owning service.
 
 - Work from `server/` for direct Python commands. Install from `requirements.txt`.
-  Run the API with `python -m uvicorn main:app --reload`. The bridge can be run
-  independently as `python -m integrations.zoom_rtms`.
-- In Docker, `core/process_supervisor.py` runs the two processes. Standalone-only
-  deployments should not need bridge credentials or a running bridge.
+  Run `python -m uvicorn main:app --reload`. FastAPI manages the optional
+  Zoom SDK poller through its startup and shutdown hooks.
+- Docker starts one non-root Uvicorn worker. Standalone-only deployments do
+  not require Zoom credentials or an importable RTMS SDK.
 - `core/orm.py` uses async SQLAlchemy. Startup creates declared tables and applies
   `models.POST_CREATE_STATEMENTS` only on PostgreSQL. Update `models/` and verify both dialects
   when changing stored contracts; do not rely on table creation to migrate existing data.
@@ -58,24 +58,24 @@ From the repository root:
 ```sh
 docker run -d --name calc-translation --restart unless-stopped \
   --env-file server/env \
-  -p 127.0.0.1:8000:8000 -p 127.0.0.1:8080:8080 \
+  -p 127.0.0.1:8000:8000 \
   -v calc-translation-data:/server/data \
   -v calc-translation-output:/app/output \
   -v calc-translation-logs:/app/logs \
   ghcr.io/jcarpenter-uam/calc-translation/translation-server:latest
 ```
 
-- Both processes run as non-root. Omit the `8080` mapping when Zoom is disabled.
-  Forward HTTPS app traffic to `8000` with WebSocket upgrade headers, and the
-  Zoom webhook `/zoom` to `8080`. A containerized proxy can use the same Docker
-  network instead of published host ports.
+- Forward HTTPS app traffic and the signed `POST /zoom` webhook to `8000`.
+  When upgrading from the separate bridge, switch the proxy's webhook upstream
+  from `8080` to `8000` without changing the public URL. Preserve WebSocket upgrade
+  headers for client routes. A containerized proxy can use the same Docker network
+  instead of published host ports.
 - Mount all of `/server/data` for SQLite, including its WAL files. On upgrade,
   preserve the configured database URL, credentials, and output/log volumes.
   If moving off Compose, find existing volume names with `docker volume ls`
   and reuse them instead of the example names.
-- Check `:8000/healthz` for the API and `:8080/healthz` for the enabled bridge.
-  Scrape only `:8000/api/metrics` on the monitoring network. RTMS samples are
-  updated every second and omitted if absent or more than five seconds old.
+- Check `:8000/healthz` for the API and `:8000/zoom/healthz` for the enabled
+  Zoom poller. Scrape only `:8000/api/metrics`; it reads RTMS counters directly.
 - Release CI builds from Git. For a local image, use a clean checkout or
   `git archive --format=tar.gz HEAD | docker build -t calc-translation:local -`.
   Do not send a working directory with local secrets to the builder.
@@ -87,8 +87,8 @@ docker run -d --name calc-translation --restart unless-stopped \
 2. Join from web and desktop. Join late and change languages to check replay
    and backfill. Repeat with standalone capture in one- and two-way modes.
 3. Interrupt primary RTMS with a standby active. Verify that captions recover
-   without closing the session. Check API disconnect and bridge restart too;
-   without a fresh Zoom start or interruption event, the stream may need a restart.
+   without closing the session. Check API restart too; without a fresh Zoom start
+   or interruption event, the stream may need a restart.
 4. End the meeting normally. Check the last words in the WebVTT export and
    attendee summaries and transcripts. If using multiple replicas, download
    through a different replica from the one that produced the artifact.
@@ -101,7 +101,7 @@ docker run -d --name calc-translation --restart unless-stopped \
 
 | Work | Read |
 | --- | --- |
-| Config, auth helpers, logging, supervisor | [core/AGENTS.md](core/AGENTS.md) |
+| Config, auth helpers, logging | [core/AGENTS.md](core/AGENTS.md) |
 | HTTP routes, WebSocket admission, downloads | [api/AGENTS.md](api/AGENTS.md) |
 | Audio, replay, Redis coordination, backlog | [services/live/AGENTS.md](services/live/AGENTS.md) |
 | Artifacts, summaries, email, deletion | [services/post_meeting/AGENTS.md](services/post_meeting/AGENTS.md) |

@@ -9,7 +9,6 @@ server/output/*
 !server/output/README.md
 server/server.log
 /server/data/
-.zoom-rtms-metrics
 
 # clients
 node_modules/

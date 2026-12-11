@@ -15,8 +15,6 @@ Applies on top of [server/AGENTS.md](../AGENTS.md).
 - `http_client.py` owns the shared HTTP client lifecycle. Reuse it where the
   surrounding service does so. In `logging_setup.py`, preserve operational context
   without exposing credentials, transcript content, or full token-bearing URLs.
-- `process_supervisor.py` is the container entrypoint. It restarts the optional
-  RTMS child independently of FastAPI and forwards shutdown to both processes.
-  Verify process startup/termination when changing its behavior.
-- `rtms_metrics.py` reads the locally shared bridge snapshot. Omit absent or stale
-  samples; they must not prevent the API's `/api/metrics` from responding.
+- FastAPI and the optional Zoom SDK share one process. Keep startup/shutdown
+  wiring in `server/main.py` and Zoom lifecycle and metrics in
+  [the RTMS guide](../integrations/zoom_rtms/AGENTS.md).

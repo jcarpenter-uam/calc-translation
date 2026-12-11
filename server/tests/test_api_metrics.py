@@ -1,5 +1,4 @@
 import asyncio
-import os
 from types import SimpleNamespace
 
 import pytest
@@ -282,7 +281,7 @@ async def test_metrics_router_startup_shutdown_and_endpoint(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_metrics_router_includes_only_fresh_rtms_samples(monkeypatch, tmp_path):
+async def test_metrics_router_reads_current_zoom_metrics(monkeypatch):
     async def fake_collect(_manager):
         return {
             "uptime_seconds": 1,
@@ -326,8 +325,8 @@ async def test_metrics_router_includes_only_fresh_rtms_samples(monkeypatch, tmp_
 
     monkeypatch.setattr(metrics, "_collect_server_metrics", fake_collect)
 
-    rtms_file = tmp_path / ".zoom-rtms-metrics"
-    router = metrics.create_metrics_router(viewer_manager=object(), rtms_metrics_file=rtms_file)
+    zoom_samples = ""
+    router = metrics.create_metrics_router(viewer_manager=object(), collect_zoom_metrics=lambda: zoom_samples)
     endpoint = next(r.endpoint for r in router.routes if r.path == "/api/metrics")
     rtms_sample = b"calc_translation_zoom_active_meetings 2\n"
 
@@ -335,14 +334,15 @@ async def test_metrics_router_includes_only_fresh_rtms_samples(monkeypatch, tmp_
     assert response.status_code == 200
     assert rtms_sample not in response.body
 
-    rtms_file.write_bytes(rtms_sample)
+    zoom_samples = rtms_sample.decode()
     response = await endpoint()
     assert response.media_type.startswith("text/plain")
     assert b"calc_translation_process_uptime_seconds" in response.body
     assert response.body.endswith(rtms_sample)
 
-    os.utime(rtms_file, (0, 0))
+    zoom_samples = "calc_translation_zoom_poller_up 0\n"
     assert rtms_sample not in (await endpoint()).body
+    assert b"calc_translation_zoom_poller_up 0" in (await endpoint()).body
 
 
 @pytest.mark.asyncio

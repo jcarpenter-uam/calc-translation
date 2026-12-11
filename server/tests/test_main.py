@@ -6,7 +6,8 @@ import main
 
 
 @pytest.mark.asyncio
-async def test_startup_and_shutdown_events(monkeypatch):
+@pytest.mark.parametrize("enable_zoom", [False, True])
+async def test_startup_and_shutdown_events(monkeypatch, enable_zoom):
     calls = []
 
     class FakeBackfill:
@@ -28,6 +29,13 @@ async def test_startup_and_shutdown_events(monkeypatch):
 
         async def close(self):
             calls.append("viewer.close")
+
+    class FakeZoom:
+        async def start(self):
+            calls.append("zoom.start")
+
+        async def close(self):
+            calls.append("zoom.close")
 
     async def fake_init_http():
         calls.append("http.init")
@@ -53,6 +61,7 @@ async def test_startup_and_shutdown_events(monkeypatch):
     monkeypatch.setattr(main.db, "init_db", fake_init_db)
     monkeypatch.setattr(main.db, "close_db", fake_close_db)
     monkeypatch.setattr(main, "close_receiver_resources", fake_close_receiver)
+    monkeypatch.setattr(main, "create_zoom_rtms", lambda _settings: FakeZoom() if enable_zoom else None)
 
     await main.startup_event()
     assert isinstance(main.app.state.backfill_service, FakeBackfill)
@@ -61,6 +70,7 @@ async def test_startup_and_shutdown_events(monkeypatch):
 
     await main.shutdown_event()
     assert calls[-5:] == ["receiver.close", "viewer.close", "cache.close", "db.close", "http.close"]
+    assert calls[4:-5] == (["zoom.start", "zoom.close"] if enable_zoom else [])
 
 
 @pytest.mark.asyncio
@@ -80,4 +90,6 @@ async def test_unknown_api_path_does_not_return_the_spa():
 def test_main_app_routes_include_expected_paths():
     paths = {route.path for route in main.app.routes}
     assert "/api/metrics" in paths
+    assert "/zoom" in paths
+    assert "/zoom/healthz" in paths
     assert "/{full_path:path}" in paths

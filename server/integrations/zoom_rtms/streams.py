@@ -27,10 +27,12 @@ class Stream:
 
 
 class StreamManager:
-    def __init__(self, sdk, sdk_loop, ingest: Ingest):
+    def __init__(self, sdk, sdk_loop, ingest: Ingest, *, client_id: str = "", client_secret: str = ""):
         self.sdk = sdk
         self.sdk_loop = sdk_loop
         self.ingest = ingest
+        self.client_id = client_id
+        self.client_secret = client_secret
         self.streams: dict[str, Stream] = {}
         self.primary: dict[str, str] = {}
         self.seen_events: OrderedDict = OrderedDict()
@@ -163,7 +165,7 @@ class StreamManager:
             )
             self.sdk_loop.add(client)
             stream.join_timeout = loop.call_later(15, self._retry, stream)
-            client.join(stream.payload)
+            client.join(stream.payload, client=self.client_id, secret=self.client_secret)
         except Exception:
             logger.exception("Failed to join Zoom RTMS stream %s", stream.stream_id)
             self._retry(stream)

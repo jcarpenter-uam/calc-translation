@@ -23,7 +23,7 @@ ENV PYTHONUNBUFFERED=1 \
   SQLITE_PATH=/server/data/database.db
 
 WORKDIR /app
-RUN apt-get update && apt-get install -y --no-install-recommends tini ca-certificates \
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
 COPY server/requirements.txt ./
@@ -33,7 +33,7 @@ RUN addgroup --system calc-translator && adduser --system --ingroup calc-transla
 
 COPY --from=builder /app/web/dist ./web/dist
 
-# Copy only the runtime source and process supervisor into the final image.
+# Copy only the runtime source into the final image.
 COPY server/main.py ./
 COPY server/core ./core/
 COPY server/api ./api/
@@ -45,7 +45,6 @@ RUN mkdir -p /app/logs /app/output /server/data \
 
 USER calc-translator
 
-EXPOSE 8000 8080
+EXPOSE 8000
 
-ENTRYPOINT ["/usr/bin/tini", "--"]
-CMD ["python", "-m", "core.process_supervisor"]
+CMD ["python", "-m", "uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1", "--ws", "websockets-sansio", "--timeout-graceful-shutdown", "15"]

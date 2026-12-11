@@ -1,5 +1,4 @@
 import logging
-from pathlib import Path
 
 from core.logging_setup import setup_logging
 
@@ -27,6 +26,8 @@ from core import db
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+from integrations.zoom_rtms.runtime import create_zoom_rtms
+from integrations.zoom_rtms.webhook import create_zoom_webhook_router
 from services.live.backfill import BackfillService
 from services.live.cache import TranscriptCache
 from services.live.connection_manager import ConnectionManager
@@ -52,6 +53,9 @@ async def startup_event():
     await db.init_db()
     await transcript_cache.ping()
     await viewer_manager.start()
+    app.state.zoom_rtms = create_zoom_rtms(settings)
+    if app.state.zoom_rtms is not None:
+        await app.state.zoom_rtms.start()
 
 
 transcript_cache = TranscriptCache() if settings.REDIS_URL else MemoryTranscriptCache()
@@ -60,6 +64,9 @@ viewer_manager = ConnectionManager(cache=transcript_cache)
 
 @app.on_event("shutdown")
 async def shutdown_event():
+    if getattr(app.state, "zoom_rtms", None) is not None:
+        await app.state.zoom_rtms.close()
+        app.state.zoom_rtms = None
     await close_receiver_resources()
     await viewer_manager.close()
     await transcript_cache.close()
@@ -69,6 +76,7 @@ async def shutdown_event():
 transcribe_router = create_transcribe_router(viewer_manager=viewer_manager)
 app.include_router(transcribe_router)
 app.include_router(create_zoom_control_router(viewer_manager))
+app.include_router(create_zoom_webhook_router())
 
 viewer_router = create_viewer_router(viewer_manager=viewer_manager)
 app.include_router(viewer_router)
@@ -91,10 +99,12 @@ app.include_router(bug_reports_router)
 logs_router = create_logs_router()
 app.include_router(logs_router)
 
-metrics_router = create_metrics_router(
-    viewer_manager=viewer_manager,
-    rtms_metrics_file=Path(settings.ZM_RTMS_METRICS_FILE),
-)
+def collect_zoom_metrics() -> str:
+    runtime = getattr(app.state, "zoom_rtms", None)
+    return runtime.collect_metrics() if runtime is not None else ""
+
+
+metrics_router = create_metrics_router(viewer_manager, collect_zoom_metrics=collect_zoom_metrics)
 app.include_router(metrics_router)
 
 reviews_router = create_review_router()

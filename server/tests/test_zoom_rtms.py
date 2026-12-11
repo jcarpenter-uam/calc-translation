@@ -2,7 +2,9 @@ import asyncio
 import hashlib
 import hmac
 import json
+import sys
 import time
+from contextlib import asynccontextmanager
 from types import SimpleNamespace
 
 import pytest
@@ -12,7 +14,8 @@ from websockets.asyncio.server import serve
 
 from integrations.zoom_rtms.ingest import END, Ingest
 from integrations.zoom_rtms.streams import Stream, StreamManager
-from integrations.zoom_rtms.webhook import create_app
+from integrations.zoom_rtms.runtime import ZoomRtms, create_zoom_rtms
+from integrations.zoom_rtms.webhook import create_zoom_webhook_router
 from api import transcribe
 from services.post_meeting import revocation
 
@@ -105,18 +108,27 @@ async def test_ingest_preserves_start_audio_and_end_wire_format(monkeypatch):
     ]
 
 
-def test_pinned_sdk_verifies_webhook_and_url_challenge(tmp_path):
+def test_pinned_sdk_verifies_webhook_and_url_challenge():
     rtms = pytest.importorskip("rtms")
     secret = "synthetic-test-secret"
     stamp = str(int(time.time()))
     body = b'{"event":"endpoint.url_validation","payload":{"plainToken":"testToken"}}'
     digest = hmac.new(secret.encode(), f"v0:{stamp}:".encode() + body, hashlib.sha256).hexdigest()
-    metrics_file = tmp_path / ".zoom-rtms-metrics"
-    app = create_app(
-        rtms, secret, Ingest("ws://127.0.0.1:8000/ws/transcribe", ""), metrics_file=metrics_file,
-    )
+    runtime = ZoomRtms(rtms, secret, Ingest("ws://127.0.0.1:8000/ws/transcribe", ""))
+
+    @asynccontextmanager
+    async def lifespan(app):
+        app.state.zoom_rtms = runtime
+        await runtime.start()
+        try:
+            yield
+        finally:
+            await runtime.close()
+
+    app = FastAPI(lifespan=lifespan)
+    app.include_router(create_zoom_webhook_router())
     with TestClient(app) as client:
-        assert client.get("/healthz").status_code == 200
+        assert client.get("/zoom/healthz").status_code == 200
         assert client.post("/zoom", content=body).status_code == 401
         response = client.post("/zoom", content=body, headers={
             "x-zm-request-timestamp": stamp,
@@ -125,7 +137,48 @@ def test_pinned_sdk_verifies_webhook_and_url_challenge(tmp_path):
         assert response.status_code == 200
         assert response.json()["plainToken"] == "testToken"
         assert client.get("/metrics").status_code == 404
-        assert "calc_translation_zoom_active_meetings 0" in metrics_file.read_text()
+        assert "calc_translation_zoom_active_meetings 0" in runtime.collect_metrics()
+    assert not runtime.ready
+
+
+def test_standalone_does_not_load_zoom_sdk(monkeypatch):
+    monkeypatch.setitem(sys.modules, "rtms", None)
+    assert create_zoom_rtms(SimpleNamespace(ZOOM_RTMS_ENABLED="false")) is None
+    assert create_zoom_rtms(SimpleNamespace(ZOOM_RTMS_ENABLED="auto", ZM_PRIVATE_KEY="")) is None
+
+    app = FastAPI()
+    app.include_router(create_zoom_webhook_router())
+    with TestClient(app) as client:
+        assert client.post("/zoom", json={}).status_code == 404
+        assert client.get("/zoom/healthz").status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_zoom_metrics_follow_live_stream_state():
+    stop = asyncio.Event()
+
+    class Loop:
+        async def run_async(self):
+            await stop.wait()
+
+        def stop(self):
+            stop.set()
+
+    sdk = SimpleNamespace(EventLoop=Loop, webhook_handler_async=lambda *args, **kwargs: None)
+    runtime = ZoomRtms(sdk, "synthetic", Ingest("ws://127.0.0.1:8000/ws/transcribe", ""))
+    await runtime.start()
+    try:
+        stream = Stream("stream", "meeting", "host", {}, dropped_audio=3)
+        runtime.manager.streams["stream"] = stream
+        runtime.manager.primary["meeting"] = stream.stream_id
+        assert "calc_translation_zoom_active_meetings 1" in runtime.collect_metrics()
+        assert "calc_translation_zoom_dropped_audio_frames_total{" in runtime.collect_metrics()
+        runtime.manager.streams.clear()
+        runtime.manager.primary.clear()
+        assert "calc_translation_zoom_active_meetings 0" in runtime.collect_metrics()
+    finally:
+        await asyncio.wait_for(runtime.close(), timeout=1)
+    assert runtime.collect_metrics() == "calc_translation_zoom_poller_up 0\n"
 
 
 def test_revocation_requires_action_and_session_bound_token(monkeypatch):

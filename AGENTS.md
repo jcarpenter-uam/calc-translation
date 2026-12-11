@@ -13,7 +13,7 @@ summaries and email, calendar integration, and administration.
 
 - `server/`: FastAPI with async SQLAlchemy, SQLite or PostgreSQL, and local live storage
   or Redis. `server/main.py` starts
-  the API and serves the built web client. The Python Zoom RTMS bridge is a separate process.
+  the API, serves the built web client, and manages the optional Zoom RTMS poller.
 - `clients/web/`: npm-managed React/Vite application. Entrypoints are
   `clients/web/src/main.jsx` and `clients/web/src/App.jsx`.
 - `clients/desktop/`: Electron client in a separate Git submodule and release repository.
@@ -69,9 +69,9 @@ provider checks are opt-in; report when they were not run.
 
 ## Deployment
 
-The root `Dockerfile` builds the web client, then runs FastAPI on `8000` and the optional
-Zoom RTMS bridge on `8080` under `server/core/process_supervisor.py`. Route the signed
-Zoom webhook to `:8080/zoom`. Scrape only `:8000/api/metrics` for both processes.
+The root `Dockerfile` builds the web client and runs one FastAPI process on `8000`.
+When enabled, RTMS runs on that process's event loop. Route the signed Zoom
+webhook to `:8000/zoom` and scrape `:8000/api/metrics` for application and Zoom metrics.
 PostgreSQL and Redis are optional external services. The default deployment keeps
 SQLite at `/server/data/database.db` and live state in memory. Check
 [server/AGENTS.md](server/AGENTS.md#container-deployment) for configuration, upgrades,

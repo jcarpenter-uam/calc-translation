@@ -3,12 +3,12 @@
 __pycache__/
 venv/
 *.db
-server/logs/*
-!server/logs/README.md
-server/output/*
-!server/output/README.md
-server/server.log
 /server/data/
+# Ignore legacy files left by older application and test releases.
+/server/logs/
+/server/output/
+/server/server.log*
+/server/.coverage
 
 # clients
 node_modules/

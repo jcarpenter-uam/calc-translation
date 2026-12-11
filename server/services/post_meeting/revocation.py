@@ -2,11 +2,10 @@
 
 import asyncio
 import shutil
-from pathlib import Path
-from urllib.parse import quote
 
 from sqlalchemy import delete
 
+from core.data_paths import session_artifacts_dir, session_logs_dir
 from core.db import AsyncSessionLocal
 from models.summaries import Summary
 from models.transcripts import Transcript
@@ -17,15 +16,12 @@ def revoked_key(prefix: str, session_id: str) -> str:
 
 
 def _remove_files(session_id: str) -> None:
-    encoded = quote(session_id, safe="")
-    # quote() leaves dot segments alone; they must never resolve to a parent directory.
-    if encoded in {"", ".", ".."}:
-        raise ValueError("Invalid Zoom meeting ID")
+    directory = session_artifacts_dir("zoom", session_id)
     try:
-        shutil.rmtree(Path("output", "zoom", encoded))
+        shutil.rmtree(directory)
     except FileNotFoundError:
         pass
-    for log in Path("logs", "zoom").glob(f"{encoded}_*.log"):
+    for log in session_logs_dir("zoom").glob(f"{directory.name}_*.log"):
         log.unlink(missing_ok=True)
 
 

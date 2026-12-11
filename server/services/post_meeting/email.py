@@ -10,6 +10,7 @@ from datetime import datetime
 import msal
 from core.authentication import generate_review_token
 from core.config import settings
+from core.data_paths import session_artifacts_dir
 from core.http_client import get_http_client
 from core.logging_setup import log_step
 
@@ -155,8 +156,7 @@ class EmailService:
                 logger.error(f"Failed to acquire Graph access token for batch send: {e}")
                 return
 
-            safe_session_id = urllib.parse.quote(session_id, safe="")
-            output_dir = os.path.join("output", integration, safe_session_id)
+            output_dir = session_artifacts_dir(integration, session_id)
 
             platform_name = integration.title() if integration else "Meeting"
 

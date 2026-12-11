@@ -13,6 +13,7 @@ import colorama
 from colorama import Fore, Style
 
 from .config import settings
+from .data_paths import server_log_path, session_logs_dir
 
 message_id_var: contextvars.ContextVar[Optional[str]] = contextvars.ContextVar(
     "message_id_var", default=None
@@ -168,8 +169,10 @@ def setup_logging():
     stderr_handler.setLevel(logging.ERROR)
     stderr_handler.setFormatter(CustomFormatter())
 
+    log_path = server_log_path()
+    log_path.parent.mkdir(parents=True, exist_ok=True)
     file_handler = RotatingFileHandler(
-        "server.log", maxBytes=5 * 1024 * 1024, backupCount=3, encoding="utf-8"
+        log_path, maxBytes=5 * 1024 * 1024, backupCount=3, encoding="utf-8"
     )
     file_handler.setLevel(log_level)
     file_handler.setFormatter(PlainFormatter())
@@ -214,7 +217,7 @@ def add_session_log_handler(
     Dynamically adds a file log handler for a specific session.
     """
     try:
-        logs_dir = os.path.join("logs", integration)
+        logs_dir = session_logs_dir(integration)
         os.makedirs(logs_dir, exist_ok=True)
 
         date_str = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")

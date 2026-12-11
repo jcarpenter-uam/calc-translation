@@ -54,7 +54,6 @@ async def test_download_returns_404_when_transcript_not_found(monkeypatch, tmp_p
         FakeResult(first_row=None),
     )
     monkeypatch.setattr(sessions, "AsyncSessionLocal", fake_local)
-    monkeypatch.setattr(sessions, "OUTPUT_DIR", str(tmp_path))
 
     with pytest.raises(HTTPException) as exc_info:
         await endpoint(
@@ -77,7 +76,6 @@ async def test_download_returns_404_when_file_missing(monkeypatch, tmp_path):
         FakeResult(first_row=SimpleNamespace(file_name="missing.vtt")),
     )
     monkeypatch.setattr(sessions, "AsyncSessionLocal", fake_local)
-    monkeypatch.setattr(sessions, "OUTPUT_DIR", str(tmp_path))
 
     with pytest.raises(HTTPException) as exc_info:
         await endpoint(
@@ -95,7 +93,7 @@ async def test_download_returns_404_when_file_missing(monkeypatch, tmp_path):
 async def test_download_returns_file_response(monkeypatch, tmp_path):
     endpoint = _endpoint("/api/session/{integration}/{session_id:path}/download/vtt")
 
-    output_dir = tmp_path / "zoom" / "s1"
+    output_dir = tmp_path / "data" / "sessions" / "zoom" / "s1"
     output_dir.mkdir(parents=True)
     file_path = output_dir / "transcript.vtt"
     file_path.write_text("WEBVTT\n\n", encoding="utf-8")
@@ -105,7 +103,6 @@ async def test_download_returns_file_response(monkeypatch, tmp_path):
         FakeResult(first_row=SimpleNamespace(file_name="transcript.vtt")),
     )
     monkeypatch.setattr(sessions, "AsyncSessionLocal", fake_local)
-    monkeypatch.setattr(sessions, "OUTPUT_DIR", str(tmp_path))
 
     response = await endpoint(
         integration="zoom",
@@ -123,7 +120,7 @@ async def test_download_returns_file_response(monkeypatch, tmp_path):
 async def test_download_readable_id_resolution_prefers_latest(monkeypatch, tmp_path):
     endpoint = _endpoint("/api/session/{integration}/{session_id:path}/download/vtt")
 
-    output_dir = tmp_path / "zoom" / "resolved-session"
+    output_dir = tmp_path / "data" / "sessions" / "zoom" / "resolved-session"
     output_dir.mkdir(parents=True)
     (output_dir / "latest.vtt").write_text("WEBVTT\n\n", encoding="utf-8")
 
@@ -147,7 +144,6 @@ async def test_download_readable_id_resolution_prefers_latest(monkeypatch, tmp_p
         ),
     )
     monkeypatch.setattr(sessions, "AsyncSessionLocal", fake_local)
-    monkeypatch.setattr(sessions, "OUTPUT_DIR", str(tmp_path))
 
     response = await endpoint(
         integration="zoom",
@@ -164,7 +160,7 @@ async def test_download_readable_id_resolution_prefers_latest(monkeypatch, tmp_p
 async def test_download_standalone_two_way_uses_two_way_language(monkeypatch, tmp_path):
     endpoint = _endpoint("/api/session/{integration}/{session_id:path}/download/vtt")
 
-    output_dir = tmp_path / "standalone" / "s1"
+    output_dir = tmp_path / "data" / "sessions" / "standalone" / "s1"
     output_dir.mkdir(parents=True)
     (output_dir / "two-way.vtt").write_text("WEBVTT\n\n", encoding="utf-8")
 
@@ -181,7 +177,6 @@ async def test_download_standalone_two_way_uses_two_way_language(monkeypatch, tm
         FakeResult(first_row=SimpleNamespace(file_name="two-way.vtt")),
     )
     monkeypatch.setattr(sessions, "AsyncSessionLocal", fake_local)
-    monkeypatch.setattr(sessions, "OUTPUT_DIR", str(tmp_path))
 
     response = await endpoint(
         integration="standalone",

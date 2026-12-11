@@ -1,10 +1,10 @@
 import asyncio
 import logging
 import os
-import urllib.parse
 from datetime import datetime
 
 from core.authentication import get_current_user_payload, validate_client_token
+from core.data_paths import session_artifacts_dir
 from core.db import AsyncSessionLocal
 from core.logging_setup import log_step
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -14,9 +14,6 @@ from models.transcripts import Transcript
 from sqlalchemy import select
 
 logger = logging.getLogger(__name__)
-
-OUTPUT_DIR = os.path.join("output")
-
 
 def create_sessions_router() -> APIRouter:
     """
@@ -150,10 +147,7 @@ def create_sessions_router() -> APIRouter:
                         detail=f"Transcript ({language_code}) not found. The session may be invalid or processing not complete.",
                     )
 
-                safe_session_id = urllib.parse.quote(resolved_session_id, safe="")
-                file_path = os.path.join(
-                    OUTPUT_DIR, integration, safe_session_id, file_name
-                )
+                file_path = session_artifacts_dir(integration, resolved_session_id) / file_name
 
                 if not await asyncio.to_thread(os.path.isfile, file_path):
                     logger.warning(f"Transcript file not found on disk: {file_path}")

@@ -29,9 +29,13 @@ and integration work with the owning service.
   Run one API worker and one replica in that mode. Redis is required for
   cross-instance coordination. Configured database or Redis connection failures do
   not select a fallback. SQLite does not automatically import PostgreSQL data.
-- `server/output/` and `server/logs/` are runtime directories (`/app/output` and
-  `/app/logs` in Docker). Only serve artifacts through the appropriate authenticated
-  routes. Replicas serving transcript files need a common output mount.
+- `DATA_DIR` defaults to `server/data/` locally and `/server/data` in Docker.
+  `core/data_paths.py` owns the paths for `database.db`, `sessions/` (transcripts and
+  summaries), `bug-reports/` (diagnostic attachments), and `logs/` (server and
+  per-session logs). Keep runtime files out of source directories.
+- Only serve artifacts through the appropriate authenticated routes. Replicas
+  serving transcript files need common session storage but should keep their
+  log directories private to each instance.
 
 ## Commands And Tests
 
@@ -60,8 +64,6 @@ docker run -d --name calc-translation --restart unless-stopped \
   --env-file server/env \
   -p 127.0.0.1:8000:8000 \
   -v calc-translation-data:/server/data \
-  -v calc-translation-output:/app/output \
-  -v calc-translation-logs:/app/logs \
   ghcr.io/jcarpenter-uam/calc-translation/translation-server:latest
 ```
 
@@ -70,10 +72,15 @@ docker run -d --name calc-translation --restart unless-stopped \
   from `8080` to `8000` without changing the public URL. Preserve WebSocket upgrade
   headers for client routes. A containerized proxy can use the same Docker network
   instead of published host ports.
-- Mount all of `/server/data` for SQLite, including its WAL files. On upgrade,
-  preserve the configured database URL, credentials, and output/log volumes.
-  If moving off Compose, find existing volume names with `docker volume ls`
-  and reuse them instead of the example names.
+- Mount all of `/server/data` to persist SQLite and its WAL files, artifacts,
+  and logs. On upgrade, keep the database configuration and credentials.
+  Stop the old app and back up its volumes before moving files. Retain the
+  existing database and merge the old `/app/output/<integration>/` into
+  `/server/data/sessions/<integration>/`, `/app/output/bug-reports/` into
+  `/server/data/bug-reports/`, and `/app/logs/<integration>/` into
+  `/server/data/logs/sessions/<integration>/`. Move `/app/server.log` and any
+  rotated copies into `/server/data/logs/`. Preserve filenames and ownership.
+  The app does not silently move or delete legacy files on startup.
 - Check `:8000/healthz` for the API and `:8000/zoom/healthz` for the enabled
   Zoom poller. Scrape only `:8000/api/metrics`; it reads RTMS counters directly.
 - Release CI builds from Git. For a local image, use a clean checkout or

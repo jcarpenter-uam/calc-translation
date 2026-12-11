@@ -149,7 +149,7 @@ async def test_send_session_transcripts_token_failure(monkeypatch, svc):
 async def test_send_session_transcripts_happy_path(monkeypatch, svc, tmp_path):
     monkeypatch.chdir(tmp_path)
 
-    out_dir = tmp_path / "output" / "zoom" / "s1"
+    out_dir = tmp_path / "data" / "sessions" / "zoom" / "s1"
     out_dir.mkdir(parents=True)
     (out_dir / "transcript_en.vtt").write_text("WEBVTT", encoding="utf-8")
     (out_dir / "summary_en.txt").write_text("Summary line", encoding="utf-8")
@@ -186,7 +186,7 @@ async def test_send_session_transcripts_no_topic_skip_missing_email_and_summary_
     monkeypatch, svc, tmp_path
 ):
     monkeypatch.chdir(tmp_path)
-    out_dir = tmp_path / "output" / "standalone" / "s1"
+    out_dir = tmp_path / "data" / "sessions" / "standalone" / "s1"
     out_dir.mkdir(parents=True)
     (out_dir / "transcript_two_way.vtt").write_text("WEBVTT", encoding="utf-8")
     (out_dir / "summary_two_way.txt").write_text("Summary", encoding="utf-8")
@@ -227,7 +227,7 @@ async def test_send_session_transcripts_no_topic_skip_missing_email_and_summary_
 @pytest.mark.asyncio
 async def test_send_session_transcripts_skips_when_no_transcript(monkeypatch, svc, tmp_path):
     monkeypatch.chdir(tmp_path)
-    (tmp_path / "output" / "zoom" / "s1").mkdir(parents=True)
+    (tmp_path / "data" / "sessions" / "zoom" / "s1").mkdir(parents=True)
 
     monkeypatch.setattr(svc, "_get_access_token", lambda: "tok")
 

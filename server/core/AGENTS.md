@@ -4,6 +4,8 @@ Applies on top of [server/AGENTS.md](../AGENTS.md).
 
 - `config.py` defines application settings. Keep `server/env.example` aligned
   with deployment-facing settings; never populate it with real secrets.
+- `data_paths.py` is the shared resolver for runtime data under `DATA_DIR`.
+  Use it for both readers and writers, and keep local test artifacts isolated.
 - `authentication.py` owns user-cookie and client-token validation.
   `security.py` validates bridge bearer tokens. Do not substitute one type of
   credential for another. For route changes, read [api/AGENTS.md](../api/AGENTS.md).

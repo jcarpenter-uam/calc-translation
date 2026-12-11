@@ -5,7 +5,8 @@ comes from [live services](../live/AGENTS.md), not directly from a bridge reconn
 
 - `vtt.py` aligns timestamps and exports WebVTT. `artifacts.py` writes complete
   files atomically so a reader cannot see a partial export. SQLite or PostgreSQL stores
-  transcript and summary records; the actual files live under `output/`.
+  transcript and summary records; the actual files live under `DATA_DIR/sessions/`.
+  Resolve them through `core/data_paths.py` for export, readback, and revocation.
 - Downloading through an API replica requires a shared artifact mount. Preserve
   the authenticated download contract from [api/AGENTS.md](../../api/AGENTS.md)
   and the existing naming and language selection behavior.

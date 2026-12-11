@@ -206,18 +206,18 @@ def test_revocation_requires_action_and_session_bound_token(monkeypatch):
 def test_revocation_removes_only_matching_session_artifacts(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     for relative in (
-        "output/zoom/session%2Fid/transcript_en.vtt",
-        "output/zoom/session%2Fid/summary_en.txt",
-        "output/zoom/other/transcript_en.vtt",
-        "logs/zoom/session%2Fid_2026-12-11.log",
-        "logs/zoom/other_2026-12-11.log",
+        "data/sessions/zoom/session%2Fid/transcript_en.vtt",
+        "data/sessions/zoom/session%2Fid/summary_en.txt",
+        "data/sessions/zoom/other/transcript_en.vtt",
+        "data/logs/sessions/zoom/session%2Fid_2026-12-11.log",
+        "data/logs/sessions/zoom/other_2026-12-11.log",
     ):
         file = tmp_path / relative
         file.parent.mkdir(parents=True, exist_ok=True)
         file.write_text("synthetic test")
 
     revocation._remove_files("session/id")
-    assert not (tmp_path / "output/zoom/session%2Fid").exists()
-    assert not (tmp_path / "logs/zoom/session%2Fid_2026-12-11.log").exists()
-    assert (tmp_path / "output/zoom/other/transcript_en.vtt").exists()
-    assert (tmp_path / "logs/zoom/other_2026-12-11.log").exists()
+    assert not (tmp_path / "data/sessions/zoom/session%2Fid").exists()
+    assert not (tmp_path / "data/logs/sessions/zoom/session%2Fid_2026-12-11.log").exists()
+    assert (tmp_path / "data/sessions/zoom/other/transcript_en.vtt").exists()
+    assert (tmp_path / "data/logs/sessions/zoom/other_2026-12-11.log").exists()

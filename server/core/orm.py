@@ -2,6 +2,7 @@ from pathlib import Path
 from typing import AsyncGenerator
 
 from core.config import settings
+from core.data_paths import database_path
 from sqlalchemy import event, text
 from sqlalchemy.dialects.postgresql import insert as postgres_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
@@ -20,7 +21,7 @@ class Base(DeclarativeBase):
 
 def _to_sqlalchemy_database_url(database_url: str | None) -> str:
     if database_url is None:
-        return f"sqlite+aiosqlite:///{settings.SQLITE_PATH}"
+        return f"sqlite+aiosqlite:///{database_path()}"
     if database_url.startswith("sqlite:"):
         return database_url.replace("sqlite:", "sqlite+aiosqlite:", 1)
     if database_url.startswith("postgresql+asyncpg://"):

@@ -3,10 +3,10 @@
 import asyncio
 import logging
 import os
-import urllib.parse
 
 import ollama
 from core.config import settings
+from core.data_paths import session_artifacts_dir
 from core.db import AsyncSessionLocal
 from core.logging_setup import log_step
 from models.meetings import Meeting
@@ -173,8 +173,7 @@ class SummaryService:
 
                 needed_languages.add("en")
 
-                safe_session_id = urllib.parse.quote(session_id, safe="")
-                output_dir = os.path.join("output", integration, safe_session_id)
+                output_dir = str(session_artifacts_dir(integration, session_id))
                 is_two_way_standalone = bool(
                     meeting_details
                     and meeting_details.platform == "standalone"

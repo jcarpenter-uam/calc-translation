@@ -7,20 +7,17 @@ from api import logs
 
 
 @pytest.mark.asyncio
-async def test_get_logs_file_missing(monkeypatch, tmp_path):
-    missing = tmp_path / "missing.log"
-    monkeypatch.setattr(logs, "LOG_FILE", str(missing))
-
+async def test_get_logs_file_missing():
     response = await logs.get_server_logs(lines=100)
 
     assert response == {"logs": ["Log file not found."]}
 
 
 @pytest.mark.asyncio
-async def test_get_logs_returns_last_n_lines(monkeypatch, tmp_path):
-    log_file = tmp_path / "server.log"
+async def test_get_logs_returns_last_n_lines(tmp_path):
+    log_file = tmp_path / "data" / "logs" / "server.log"
+    log_file.parent.mkdir(parents=True)
     log_file.write_text("a\nb\nc\nd\n", encoding="utf-8")
-    monkeypatch.setattr(logs, "LOG_FILE", str(log_file))
 
     response = await logs.get_server_logs(lines=2)
 
@@ -29,14 +26,14 @@ async def test_get_logs_returns_last_n_lines(monkeypatch, tmp_path):
 
 @pytest.mark.asyncio
 async def test_get_logs_raises_500_on_read_error(monkeypatch, tmp_path):
-    log_file = tmp_path / "server.log"
+    log_file = tmp_path / "data" / "logs" / "server.log"
+    log_file.parent.mkdir(parents=True)
     log_file.write_text("x\n", encoding="utf-8")
-    monkeypatch.setattr(logs, "LOG_FILE", str(log_file))
 
     real_open = builtins.open
 
     def bad_open(*args, **kwargs):
-        if args and args[0] == str(log_file):
+        if args and args[0] == log_file:
             raise OSError("boom")
         return real_open(*args, **kwargs)
 

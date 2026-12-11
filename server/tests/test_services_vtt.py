@@ -94,7 +94,7 @@ def test_align_history_skips_empty_text_items():
 async def test_create_vtt_file_no_history_returns(monkeypatch, tmp_path):
     monkeypatch.chdir(tmp_path)
     await vtt.create_vtt_file("s1", "zoom", "en", [])
-    assert not (tmp_path / "output").exists()
+    assert not (tmp_path / "data" / "sessions").exists()
 
 
 @pytest.mark.asyncio
@@ -121,7 +121,7 @@ async def test_create_vtt_file_writes_file_and_updates_db(monkeypatch, tmp_path)
 
     await vtt.create_vtt_file("s1", "zoom", "en", history)
 
-    p = tmp_path / "output" / "zoom" / "s1" / "transcript_en.vtt"
+    p = tmp_path / "data" / "sessions" / "zoom" / "s1" / "transcript_en.vtt"
     text = p.read_text(encoding="utf-8")
     assert "WEBVTT" in text
     assert "A: hi" in text
@@ -150,7 +150,7 @@ async def test_create_vtt_file_sort_and_message_id_fallback(monkeypatch, tmp_pat
         },
     ]
     await vtt.create_vtt_file("s1", "zoom", "en", history)
-    text = (tmp_path / "output" / "zoom" / "s1" / "transcript_en.vtt").read_text(
+    text = (tmp_path / "data" / "sessions" / "zoom" / "s1" / "transcript_en.vtt").read_text(
         encoding="utf-8"
     )
     assert "A: x" in text

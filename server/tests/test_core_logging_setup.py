@@ -67,7 +67,7 @@ def test_add_and_remove_session_log_handler(tmp_path, monkeypatch):
     assert handler is not None
     assert len(root.handlers) == before + 1
 
-    logs_dir = tmp_path / "logs" / "zoom"
+    logs_dir = tmp_path / "data" / "logs" / "sessions" / "zoom"
     assert logs_dir.exists()
     assert any(Path(h.baseFilename).exists() for h in root.handlers if hasattr(h, "baseFilename"))
 

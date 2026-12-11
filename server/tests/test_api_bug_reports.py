@@ -111,7 +111,6 @@ async def test_submit_bug_report_rejects_blank_description(monkeypatch):
 async def test_submit_bug_report_persists_and_writes_log(monkeypatch, tmp_path):
     fake_local = fake_session_local(FakeResult(scalar="u1"))
     monkeypatch.setattr(bug_reports, "AsyncSessionLocal", fake_local)
-    monkeypatch.setattr(bug_reports, "BUG_REPORTS_DIR", tmp_path)
 
     endpoint = _endpoint("/api/bug-reports/", "POST")
     upload = UploadFile(filename="desktop-main.log", file=BytesIO(b"hello log\n"))
@@ -132,14 +131,14 @@ async def test_submit_bug_report_persists_and_writes_log(monkeypatch, tmp_path):
     assert report.title == "Title"
     assert report.description == "Description"
     assert report.log_file_name == "desktop-main.log"
-    assert (tmp_path / "1" / "desktop-main.log").read_text(encoding="utf-8") == "hello log\n"
+    saved_log = tmp_path / "data" / "bug-reports" / "1" / "desktop-main.log"
+    assert saved_log.read_text(encoding="utf-8") == "hello log\n"
 
 
 @pytest.mark.asyncio
 async def test_submit_bug_report_rejects_oversized_log(monkeypatch, tmp_path):
     fake_local = fake_session_local(FakeResult(scalar="u1"))
     monkeypatch.setattr(bug_reports, "AsyncSessionLocal", fake_local)
-    monkeypatch.setattr(bug_reports, "BUG_REPORTS_DIR", tmp_path)
     monkeypatch.setattr(bug_reports, "MAX_LOG_UPLOAD_BYTES", 4)
 
     endpoint = _endpoint("/api/bug-reports/", "POST")
@@ -367,8 +366,7 @@ async def test_get_bug_report_log_reads_saved_file(monkeypatch, tmp_path):
         "AsyncSessionLocal",
         fake_session_local(FakeResult(scalar=row)),
     )
-    monkeypatch.setattr(bug_reports, "BUG_REPORTS_DIR", tmp_path)
-    report_dir = tmp_path / "7"
+    report_dir = tmp_path / "data" / "bug-reports" / "7"
     report_dir.mkdir(parents=True)
     (report_dir / "main.log").write_text("line 1\nline 2\n", encoding="utf-8")
 
@@ -433,8 +431,7 @@ async def test_get_bug_report_log_500_when_read_fails(monkeypatch, tmp_path):
         "AsyncSessionLocal",
         fake_session_local(FakeResult(scalar=row)),
     )
-    monkeypatch.setattr(bug_reports, "BUG_REPORTS_DIR", tmp_path)
-    report_dir = tmp_path / "7"
+    report_dir = tmp_path / "data" / "bug-reports" / "7"
     report_dir.mkdir(parents=True)
     (report_dir / "main.log").write_text("line 1\n", encoding="utf-8")
 

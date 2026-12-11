@@ -31,7 +31,8 @@ class Settings(BaseSettings):
     RECEIVER_LEASE_WAIT_SECONDS: int = 6
 
     DATABASE_URL: str | None = None
-    SQLITE_PATH: Path = Path(__file__).resolve().parents[1] / "data" / "database.db"
+    DATA_DIR: Path = Path(__file__).resolve().parents[1] / "data"
+    SQLITE_PATH: Path | None = None
 
     @field_validator("DATABASE_URL", "REDIS_URL", mode="before")
     @classmethod

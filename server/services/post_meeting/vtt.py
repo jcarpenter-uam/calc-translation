@@ -2,11 +2,10 @@
 
 import asyncio
 import logging
-import os
-import urllib.parse
 from datetime import datetime, timedelta
 from typing import Any, Dict, List
 
+from core.data_paths import session_artifacts_dir
 from core.db import AsyncSessionLocal
 from core.logging_setup import log_step, message_id_var, session_id_var
 from models.transcripts import Transcript
@@ -216,10 +215,8 @@ async def create_vtt_file(
 
             history.sort(key=get_sort_key)
 
-            safe_session_id = urllib.parse.quote(session_id, safe="")
-            output_dir = os.path.join("output", integration, safe_session_id)
             filename = f"transcript_{language_code}.vtt"
-            vtt_filepath = os.path.join(output_dir, filename)
+            vtt_filepath = session_artifacts_dir(integration, session_id) / filename
 
             formatted_lines = ["WEBVTT", ""]
 

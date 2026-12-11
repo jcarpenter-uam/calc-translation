@@ -3,17 +3,15 @@ import asyncio
 from collections import deque
 
 from core.authentication import get_admin_user_payload
+from core.data_paths import server_log_path
 from fastapi import APIRouter, Depends, HTTPException, Query
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/logs")
 
-LOG_FILE = "server.log"
-
-
 def _tail(lines: int) -> list[str]:
-    with open(LOG_FILE, "r", encoding="utf-8", errors="ignore") as log_file:
+    with open(server_log_path(), "r", encoding="utf-8", errors="ignore") as log_file:
         return list(deque(log_file, maxlen=lines))
 
 

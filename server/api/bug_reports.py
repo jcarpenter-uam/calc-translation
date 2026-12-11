@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import List
 
 from core.authentication import get_admin_user_payload, get_current_user_payload
+from core.data_paths import bug_report_dir
 from core.db import AsyncSessionLocal
 from core.logging_setup import log_step
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
@@ -16,7 +17,6 @@ from sqlalchemy import select, update
 
 logger = logging.getLogger(__name__)
 
-BUG_REPORTS_DIR = Path("output") / "bug-reports"
 MAX_LOG_UPLOAD_BYTES = 2 * 1024 * 1024
 
 
@@ -49,7 +49,7 @@ class BugReportResolveRequest(BaseModel):
 def _bug_report_log_path(report_id: int, file_name: str | None) -> Path | None:
     if not file_name:
         return None
-    return BUG_REPORTS_DIR / str(report_id) / file_name
+    return bug_report_dir(report_id) / file_name
 
 
 def create_bug_report_router() -> APIRouter:
@@ -104,7 +104,7 @@ def create_bug_report_router() -> APIRouter:
                         raise HTTPException(status_code=413, detail="Attached log file is too large.")
 
                     safe_name = os.path.basename(main_log.filename or "main.log")
-                    report_dir = BUG_REPORTS_DIR / str(report.id)
+                    report_dir = bug_report_dir(report.id)
                     report_dir.mkdir(parents=True, exist_ok=True)
                     log_path = report_dir / safe_name
                     log_path.write_bytes(raw_bytes)

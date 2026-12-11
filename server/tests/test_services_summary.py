@@ -148,7 +148,7 @@ async def test_generate_summaries_no_source_transcript(monkeypatch, summary_serv
 @pytest.mark.asyncio
 async def test_generate_summaries_happy_path(monkeypatch, summary_service, tmp_path):
     monkeypatch.chdir(tmp_path)
-    out_dir = tmp_path / "output" / "zoom" / "s1"
+    out_dir = tmp_path / "data" / "sessions" / "zoom" / "s1"
     out_dir.mkdir(parents=True)
     (out_dir / "transcript_en.vtt").write_text("WEBVTT\n\n1\n00:00:01.000 --> 00:00:02.000\nA: hi\n", encoding="utf-8")
 
@@ -178,7 +178,7 @@ async def test_generate_summaries_happy_path(monkeypatch, summary_service, tmp_p
 @pytest.mark.asyncio
 async def test_generate_summaries_empty_after_cleaning(monkeypatch, summary_service, tmp_path):
     monkeypatch.chdir(tmp_path)
-    out_dir = tmp_path / "output" / "zoom" / "s1"
+    out_dir = tmp_path / "data" / "sessions" / "zoom" / "s1"
     out_dir.mkdir(parents=True)
     (out_dir / "transcript_en.vtt").write_text("WEBVTT\n", encoding="utf-8")
     monkeypatch.setattr(
